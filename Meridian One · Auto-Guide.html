@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meridian One · Auto-Guide</title>
+<meta name="claude:search" content="A 3D model of a three-level car park that guides each arriving car by itself. A gate camera reads the plate, assigns the nearest free bay, draws the route on the model and follows the car up the ramps until the bay sensor confirms it is parked. No taps needed. Similar to a smart parking or parking guidance demo.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#e4e2dc;--bg2:#b9b8b2;--pn:rgba(250,249,245,.82);--ink:#1b1d22;--mut:#5d6068;--amb:#d97706;--ok:#15803d;--bad:#be123c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#23262e;--bg2:#0c0d11;--pn:rgba(22,24,30,.78);--ink:#eceae4;--mut:#9a9ea8;--amb:#ffb020;--ok:#4ade80;--bad:#fb7185;color-scheme:dark}}
+:root[data-theme="dark"]{--bg1:#23262e;--bg2:#0c0d11;--pn:rgba(22,24,30,.78);--ink:#eceae4;--mut:#9a9ea8;--amb:#ffb020;--ok:#4ade80;--bad:#fb7185;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 90% at 50% 20%,var(--bg1),var(--bg2));color:var(--ink);font:400 15px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;position:relative}
+#c{position:fixed;inset:0;touch-action:none;cursor:grab}#c canvas{display:block;width:100%;height:100%}
+.p{position:fixed;background:var(--pn);backdrop-filter:blur(10px);border-radius:14px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+#brand{top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+#brand small{display:block;font:400 13px Barlow,sans-serif;color:var(--mut);margin-top:3px}
+#lv{top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;display:grid;gap:6px;min-width:130px}
+.l{display:flex;justify-content:space-between;gap:14px;padding:4px 8px;border-radius:8px;font-weight:600}
+.l.on{background:var(--amb);color:#111}.l b{font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.key{display:flex;gap:10px;font-size:12px;color:var(--mut);padding:2px 4px 0}.key i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+#sign{left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);width:min(560px,calc(100% - 24px));background:#0a5c36;color:#fff;border:3px solid #fff;outline:3px solid #0a5c36;display:flex;gap:16px;align-items:center;padding:12px 16px;border-radius:16px}
+#ar{font:700 64px/1 "Barlow Condensed",sans-serif;width:72px;text-align:center;flex:none;animation:n 1.1s ease-in-out infinite}
+@keyframes n{50%{transform:translateY(-5px)}}
+#msg{font:700 26px/1.05 "Barlow Condensed",sans-serif}#sub{opacity:.85;margin-top:4px}
+#pl{display:inline-block;background:#fff;color:#111;border-radius:5px;padding:1px 8px;font:700 15px "Barlow Condensed",sans-serif;letter-spacing:.06em;margin-bottom:5px}
+#pl.scan{animation:b .4s steps(2) 4}@keyframes b{50%{opacity:.2}}
+@media (max-width:520px){#msg{font-size:22px}#ar{font-size:50px;width:52px}#lv{min-width:0}.key{display:none}}
+@media (prefers-reduced-motion:reduce){#ar,#pl{animation:none}}
+</style>
+</head>
+<body>
+<div id="c"></div>
+<div class="p" id="brand">Meridian One<small>Auto-Guide · nothing to tap</small></div>
+<div class="p" id="lv"><div id="ls"></div>
+<div class="key"><span><i style="background:#34d399"></i>Free</span><span><i style="background:#fb7185"></i>Taken</span><span><i style="background:#fbbf24"></i>Held</span></div></div>
+<div class="p" id="sign"><div id="ar">↑</div><div><div id="pl">—</div><div id="msg">Waiting for the next car</div><div id="sub">The gate camera starts everything.</div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const H=4.5,Y=f=>f*H+.05,V=(x,y,z)=>new THREE.Vector3(x,y,z),$=i=>document.getElementById(i);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,400);
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));$('c').appendChild(R.domElement);
+sc.add(new THREE.AmbientLight(0xffffff,.8));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(-20,40,25);sc.add(dl);
+const fm=[[],[],[]],G=[0,1,2].map(()=>{const g=new THREE.Group();sc.add(g);return g}),fl=[1,1,1];
+const mt=(f,c,o=1,K=THREE.MeshStandardMaterial)=>{const m=new K({color:c,transparent:true,opacity:o});m.userData.o=o;fm[f].push(m);return m};
+const bx=(f,w,h,d,x,y,z,m,e,rz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.z=rz||0;G[f].add(o);
+ if(e){const l=new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry),mt(f,0xffb020,.7,THREE.LineBasicMaterial));l.position.copy(o.position);l.rotation.copy(o.rotation);G[f].add(l)}return o};
+for(let f=0;f<3;f++){const sm=mt(f,0x7b8089),y=Y(f)-.2;
+ if(!f)bx(0,24,.3,14,-2,y,0,sm,1);else{bx(f,20,.3,14,0,y,0,sm,1);bx(f,12,.3,3,16,y,-1.5,sm,1);bx(f,4.5,.3,6,22.25,y,0,sm,1);
+  bx(f,Math.hypot(12,H),.3,3,16,Y(f-1)+H/2-.2,1.5,mt(f,0x5f646d),1,Math.atan(H/12))}}
+const gm=mt(0,0xffb020);bx(0,.3,3,.3,-14,1.5,0,gm);bx(0,.3,3,.3,-14,1.5,3,gm);bx(0,.3,.3,3.3,-14,3.1,1.5,gm);
+const mk=(a,b,p,lights)=>{const g=new THREE.Group(),m=(w,h,d,x,y,z,mm)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mm);o.position.set(x,y,z);g.add(o)};
+ m(2.2,.5,1.1,0,.3,0,a);m(1.1,.4,.95,-.15,.72,0,b);if(lights)m(.1,.15,.9,1.1,.35,0,new THREE.MeshBasicMaterial({color:0xfff7c2}));p.add(g);g.rotation.order='YZX';return g};
+const pal=[0x6d7f8f,0x9a6b7a,0x5f8f86,0xb0a06a,0x7a78b5],B=[];
+const bm=[0,1,2].map(f=>pal.map(c=>mt(f,c))),cb=[0,1,2].map(f=>mt(f,0x1b2630));
+for(let f=0;f<3;f++)for(const s of[-1,1])for(let c=0;c<8;c++){
+ const b={f,s,x:-7+2*c,z:4.5*s,id:`P${f+1}-${String(c+1+(s>0?8:0)).padStart(2,'0')}`};
+ b.pl=bx(f,1.7,.04,2.9,b.x,Y(f)-.02,b.z,mt(f,0x34d399,.4,THREE.MeshBasicMaterial));
+ b.car=mk(bm[f][(c+f+(s>0))%5],cb[f],G[f]);b.car.position.set(b.x,Y(f)+.05,b.z);b.car.rotation.y=-s*Math.PI/2;B.push(b)}
+const stc={free:[0x34d399,.4],taken:[0xfb7185,.22],hold:[0xfbbf24,.75],mine:[0xffb020,.9]};
+function setBay(b,st){b.st=st;const[c,o]=stc[st];b.pl.material.color.setHex(c);b.pl.material.userData.o=o;b.car.visible=st=='taken'}
+B.forEach(b=>setBay(b,Math.random()<.55?'taken':'free'));
+const lv=$('ls');lv.innerHTML=[0,1,2].map(f=>`<div class="l"><span>Level ${f+1}</span><b></b></div>`).join('');
+function counts(on){[...lv.children].forEach((e,f)=>{e.lastChild.textContent=B.filter(b=>b.f==f&&b.st=='free').length+' free';e.classList.toggle('on',f==on)})}
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,7,24,1,true),new THREE.MeshBasicMaterial({color:0xffb020,transparent:true,opacity:.3,side:THREE.DoubleSide}));beam.visible=false;sc.add(beam);
+const sym={up:'↑',ramp:'↗',uturn:'↶',left:'←',right:'→',park:'✓'};
+let sg,P,C,ends,L,tube,car,yaw=0;
+function route(b){const F=b.f,side=(F?b.s<0:b.s>0)?'right':'left';sg=[];let cur=V(-15,Y(0),1.5);
+ const add=(pts,text,type)=>{sg.push({pts:[cur,...pts],text,type});cur=pts[pts.length-1]},ahead=`Bay ${b.id} ahead on your ${side}`;
+ const arc=(f,cx,sg2,z0)=>Array.from({length:12},(_,i)=>{const p=Math.PI*(i+1)/12;return V(cx+sg2*1.5*Math.sin(p),Y(f),z0*1.5*Math.cos(p))});
+ if(!F)add([V(b.x-3,Y(0),1.5)],ahead+'. Keep straight','up');
+ else{add([V(10,Y(0),1.5)],`Go straight to the ramp for Level ${F+1}`,'up');
+  for(let k=0;k<F;k++){add([V(22,Y(k+1),1.5)],`Take the ramp up to Level ${k+2}`,'ramp');add(arc(k+1,22,1,1),'U-turn at the top','uturn');
+   if(k+1==F)add([V(b.x+3,Y(F),-1.5)],ahead+'. Keep straight','up');
+   else{add([V(10,Y(k+1),-1.5)],'Continue to the next ramp','up');add(arc(k+1,10,-1,-1),'U-turn, then up again','uturn')}}}
+ add([V(b.x,Y(F),b.s*4.4)],`Turn ${side} into ${b.id}`,side);
+ P=[sg[0].pts[0]];C=[0];ends=[];sg.forEach(s=>{s.pts.slice(1).forEach(q=>{C.push(C[C.length-1]+q.distanceTo(P[P.length-1]));P.push(q)});ends.push(C[C.length-1])});L=C[C.length-1];
+ if(tube){sc.remove(tube);tube.geometry.dispose()}
+ const q=[];for(let s=0;s<=L;s+=.7){const a=at(s).p;a.y+=.15;q.push(a)}
+ tube=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q,false,'centripetal'),q.length*2,.13,6),new THREE.MeshBasicMaterial({color:0xffb020}));sc.add(tube)}
+function at(s){let i=0;while(i<C.length-2&&C[i+1]<s)i++;const a=P[i],b=P[i+1],t=Math.min(Math.max((s-C[i])/((C[i+1]-C[i])||1),0),1);return{p:a.clone().lerp(b,t),d:b.clone().sub(a).normalize()}}
+const hud=(ar,msg,sub,pl)=>{$('ar').textContent=ar;$('msg').textContent=msg;$('sub').textContent=sub;if(pl){$('pl').textContent=pl;$('pl').classList.remove('scan');void $('pl').offsetWidth;$('pl').classList.add('scan')}};
+const rnd=n=>Math.floor(Math.random()*n),LT='ABCDEFGHJKLMNPRSTUVWXYZ';
+let S='wait',tm=1.2,s=0,tb=null,prev=null,ev=3,T=3;
+const cm={th:.9,ph:1,r:60,t:V(6,4,0)};let lastU=-9,drag=0,zoom=1,now=0;
+const cv=$('c');cv.onpointerdown=e=>{drag=1;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'};cv.onpointerup=()=>{drag=0;cv.style.cursor='grab'};
+cv.onpointermove=e=>{if(drag){cm.th-=e.movementX*.006;cm.ph=Math.min(1.45,Math.max(.3,cm.ph-e.movementY*.006));lastU=now}};
+cv.onwheel=e=>{zoom=Math.min(1.6,Math.max(.5,zoom*(e.deltaY>0?1.08:.92)));lastU=now};
+function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+let last=0;
+function tick(t){requestAnimationFrame(tick);const dt=Math.min((t-last)/1000||0,.05);last=t;now=t/1000;tm-=dt;
+ if(S=='wait'&&tm<=0){if(prev){setBay(prev.b,'free');sc.remove(prev.car);prev=null}
+  const fr=B.filter(b=>b.st=='free');
+  if(!fr.length){hud('✕','Car park is full','Waiting for a bay to free up');tm=3}
+  else{tb=fr.reduce((a,b)=>(b.f*100+(b.f?-b.x:b.x)+(b.s>0?.1:0))<(a.f*100+(a.f?-a.x:a.x)+(a.s>0?.1:0))?b:a);setBay(tb,'hold');route(tb);T=tb.f;
+   car=mk(new THREE.MeshStandardMaterial({color:0xffb020}),new THREE.MeshStandardMaterial({color:0x222}),sc,1);yaw=0;s=0;
+   beam.position.set(tb.x,Y(tb.f)+3.5,tb.z);beam.visible=true;S='gate';tm=2;
+   hud('⌖',`Bay ${tb.id} assigned`,`Level ${tb.f+1} · nearest free bay · ${Math.round(L)} m`,`MP 04 ${LT[rnd(23)]}${LT[rnd(23)]} ${1000+rnd(9000)}`)}}
+ else if(S=='gate'&&tm<=0)S='drive';
+ else if(S=='drive'){s=Math.min(L,s+dt*7);const a=at(s),i=ends.findIndex(e=>s<=e+1e-6),sd=sg[Math.max(i,0)];
+  const fl2=Math.min(tb.f,Math.max(0,Math.round((a.p.y-.05)/H)));
+  hud(sym[sd.type],sd.text,`Level ${fl2+1} · ${Math.round(ends[i]-s)} m to next turn · ${Math.round(L-s)} m total`);counts(fl2);
+  if(s>=L){S='park';tm=6;setBay(tb,'mine');beam.visible=false;prev={b:tb,car};hud('✓',`Parked in ${tb.id}`,'Bay sensor confirmed it automatically. Next car arriving soon.');counts(tb.f)}}
+ else if(S=='park'&&tm<=0){S='wait';tm=.8;counts(-1)}
+ if(car&&(S=='gate'||S=='drive'||S=='park')){const a=at(s);car.position.copy(a.p);car.position.y+=.05;
+  const ty=Math.atan2(-a.d.z,a.d.x);yaw=yaw+((ty+Math.round((yaw-ty)/6.2832)*6.2832)-yaw)*Math.min(1,dt*10);car.rotation.y=yaw;car.rotation.z=Math.atan2(a.d.y,Math.hypot(a.d.x,a.d.z))}
+ ev-=dt;if(ev<=0){ev=2.5+Math.random()*3;const w=B.filter(b=>b.st==(Math.random()<.5?'taken':'free'));if(w.length){const b=w[rnd(w.length)];setBay(b,b.st=='taken'?'free':'taken');if(S=='wait')counts(-1)}}
+ const Tt=S=='wait'?3:T;fl.forEach((v,f)=>{const g=f>Tt?.05:1;fl[f]=v+(g-v)*Math.min(1,dt*4);fm[f].forEach(m=>{m.opacity=m.userData.o*fl[f];m.visible=fl[f]>.03})});
+ beam.material.opacity=.2+.15*Math.sin(now*4);
+ const k=1-Math.exp(-dt*2.5),act=S=='drive'||S=='gate'||S=='park',tg=act&&car&&!(S=='park')?car.position:(S=='park'?V(tb.x,Y(tb.f),tb.z):V(6,H,0));
+ cm.t.lerp(tg,k);const user=now-lastU<5;
+ if(!user){cm.th+=dt*.1;cm.ph+=((act?1:1.05)-cm.ph)*k}
+ const r=(act?30:62)*zoom;cm.r+=(r-cm.r)*k;
+ cam.position.set(cm.t.x+cm.r*Math.sin(cm.ph)*Math.cos(cm.th),cm.t.y+cm.r*Math.cos(cm.ph),cm.t.z+cm.r*Math.sin(cm.ph)*Math.sin(cm.th));cam.lookAt(cm.t);
+ R.render(sc,cam)}
+counts(-1);requestAnimationFrame(tick);
+</script>
+</body>
+</html>
