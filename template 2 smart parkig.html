@@ -1,0 +1,2583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meridian One · Smart Parking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Audiowide&family=IBM+Plex+Mono:wght@400;500;600&family=Open+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --space-black: #000000;
+      --space-navy: #0b0e14;
+      --space-panel: #111622;
+      --space-panel-alt: #161d2c;
+      --space-header: rgba(11, 14, 20, 0.90);
+      --space-plum: #3c0f38;
+      --space-plum-deep: #240922;
+      --space-crimson: #ab003c;
+      --space-crimson-hover: #c90047;
+      --space-border: #262f42;
+      --space-border-light: #35415a;
+      --space-ink: #ffffff;
+      --space-muted: #a3a8b5;
+      --space-dim: #6f7787;
+
+      /* Tactile Bay States adapted for Space Science dark telemetry */
+      --free-bg: rgba(16, 185, 129, 0.14);
+      --free-border: #10b981;
+      --free-ink: #34d399;
+
+      --hold-bg: rgba(245, 158, 11, 0.16);
+      --hold-border: #f59e0b;
+      --hold-ink: #fbbf24;
+
+      --taken-bg: rgba(225, 29, 72, 0.15);
+      --taken-border: #e11d48;
+      --taken-ink: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--space-navy);
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(60, 15, 56, 0.34) 0%, transparent 42%),
+        radial-gradient(circle at 84% 28%, rgba(171, 0, 60, 0.16) 0%, transparent 45%),
+        radial-gradient(#263044 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px;
+      color: var(--space-ink);
+      font-family: 'Open Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .font-audiowide {
+      font-family: 'Audiowide', sans-serif;
+      letter-spacing: 0.05em;
+    }
+
+    .mono {
+      font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Classic Space Science Sharp-Edged Panel */
+    .space-card {
+      background-color: var(--space-panel);
+      border: 1px solid var(--space-border);
+      border-radius: 2px;
+    }
+
+    .space-btn-crimson {
+      background-color: var(--space-crimson);
+      color: #ffffff;
+      font-family: 'Audiowide', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border-radius: 2px;
+      transition: background-color 140ms ease, transform 90ms ease;
+    }
+
+    .space-btn-crimson:hover {
+      background-color: var(--space-crimson-hover);
+    }
+
+    .space-btn-plum {
+      background-color: var(--space-plum);
+      color: #ffffff;
+      font-family: 'Audiowide', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border: 1px solid #591853;
+      border-radius: 2px;
+      transition: background-color 140ms ease;
+    }
+
+    .space-btn-plum:hover {
+      background-color: #52154d;
+    }
+
+    /* Space Science Header Nav Links */
+    .top-link {
+      position: relative;
+      padding: 16px 14px;
+      font-family: 'Audiowide', sans-serif;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #d0d5df;
+      transition: background-color 130ms ease, color 130ms ease;
+    }
+
+    .top-link:hover {
+      color: #ffffff;
+      background-color: rgba(171, 0, 60, 0.25);
+    }
+
+    .top-link.is-active {
+      background-color: var(--space-crimson);
+      color: #ffffff;
+    }
+
+    /* Schematic Bay Cells */
+    .bay-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 50px;
+      border-radius: 2px;
+      border: 1px solid transparent;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      transition: border-color 110ms ease, background-color 110ms ease, transform 90ms ease;
+      user-select: none;
+    }
+
+    .bay-cell.state-free {
+      background-color: var(--free-bg);
+      border-color: var(--free-border);
+      color: var(--free-ink);
+      cursor: pointer;
+    }
+
+    .bay-cell.state-free:hover {
+      background-color: rgba(16, 185, 129, 0.26);
+      transform: translateY(-1px);
+    }
+
+    .bay-cell.state-hold {
+      background-color: var(--hold-bg);
+      border-color: var(--hold-border);
+      color: var(--hold-ink);
+      cursor: pointer;
+    }
+
+    .bay-cell.state-taken {
+      background-color: var(--taken-bg);
+      border-color: var(--taken-border);
+      color: var(--taken-ink);
+      cursor: default;
+    }
+
+    .bay-cell.is-selected {
+      outline: 2px solid #ffffff;
+      outline-offset: -2px;
+      box-shadow: 0 0 0 2px var(--space-crimson);
+    }
+
+    /* 3D Viewport Stencil Labels */
+    .map-marker {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 2px;
+      background-color: rgba(11, 14, 20, 0.92);
+      border: 1px solid #35415a;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .map-marker:hover {
+      border-color: var(--space-crimson);
+      z-index: 20;
+    }
+
+    #three-viewport canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- SPACE SCIENCE TOP HEADER BAR                                          -->
+  <!-- ===================================================================== -->
+  <header class="bg-[rgba(11,14,20,0.92)] backdrop-blur-md border-b border-[#262f42] sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
+      <!-- Orbital Brand Mark + Audiowide Wordmark -->
+      <a href="#/home" class="flex items-center gap-3 py-2.5 shrink-0">
+        <div class="w-9 h-9 bg-[#ab003c] flex items-center justify-center text-white border border-[#ff4d88]/40">
+          <!-- Custom Geometric Orbital Parking Vector -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-28 12 12)" />
+            <path d="M9 16V8h4a2.5 2.5 0 0 1 0 5H9" stroke-linecap="square" />
+          </svg>
+        </div>
+        <div class="leading-none">
+          <div class="font-audiowide text-[16px] sm:text-[18px] text-white uppercase">Meridian One</div>
+          <div class="text-[9px] font-semibold tracking-[0.22em] text-[#a3a8b5] uppercase mt-1">Smart Parking</div>
+        </div>
+      </a>
+
+      <!-- Desktop Uppercase Navigation Links -->
+      <nav class="hidden md:flex items-center" aria-label="Main navigation">
+        <a href="#/home" data-route="/home" class="top-link shrink-0">Home</a>
+        <a href="#/reserve" data-route="/reserve" class="top-link shrink-0">Reserve a bay</a>
+        <a href="#/my-parking" data-route="/my-parking" class="top-link shrink-0 inline-flex items-center gap-2">
+          <span>My parking</span>
+          <span id="nav-active-dot" class="w-2 h-2 rounded-full bg-[#10b981]"></span>
+        </a>
+        <a href="#/live-board" data-route="/live-board" class="top-link shrink-0">Live board</a>
+        <a href="#/operations" data-route="/operations" class="top-link shrink-0">Operations</a>
+      </nav>
+
+      <!-- Right Controls: Quick Spot CTA + Mobile Menu Toggle -->
+      <div class="flex items-center gap-2 shrink-0 py-2">
+        <button
+          id="btn-quick-spot"
+          type="button"
+          class="space-btn-crimson px-3.5 py-2 text-[11px] cursor-pointer"
+        >
+          Find a spot
+        </button>
+        <button
+          id="btn-mobile-menu"
+          type="button"
+          aria-label="Toggle navigation menu"
+          class="md:hidden p-2 bg-[#161d2c] border border-[#35415a] text-white cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="square" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Collapsible Navigation Drawer -->
+    <div id="mobile-nav-drawer" class="hidden md:hidden bg-[#0b0e14] border-t border-[#262f42] px-4 py-2 space-y-1">
+      <a href="#/home" data-route="/home" class="top-link block py-2.5 px-3">Home</a>
+      <a href="#/reserve" data-route="/reserve" class="top-link block py-2.5 px-3">Reserve a bay</a>
+      <a href="#/my-parking" data-route="/my-parking" class="top-link block py-2.5 px-3">My parking (3D Map)</a>
+      <a href="#/live-board" data-route="/live-board" class="top-link block py-2.5 px-3">Live board</a>
+      <a href="#/operations" data-route="/operations" class="top-link block py-2.5 px-3">Operations</a>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN ROUTED PAGES                                                     -->
+  <!-- ===================================================================== -->
+  <main class="flex-1">
+
+    <!-- =================================================================== -->
+    <!-- PAGE 1: #/home — SPACE SCIENCE HERO, FEATURED DECKS & MISSION BAND  -->
+    <!-- =================================================================== -->
+    <section id="page-home" class="page-section">
+      <!-- Hero Showcase -->
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <!-- Left Visual: Orbital Multi-Level Deck Illustration -->
+          <div class="lg:col-span-5 flex justify-center">
+            <div class="w-full max-w-sm bg-[#111622] border border-[#262f42] p-5 relative">
+              <div class="flex items-center justify-between text-[10px] mono text-[#a3a8b5] pb-3 border-b border-[#262f42]">
+                <span>SECTOR M-01 // 3 DECKS</span>
+                <span id="home-total-free" class="text-[#34d399] font-semibold">14 FREE</span>
+              </div>
+              <!-- Custom SVG Architectural Isometric 3-Deck Vector -->
+              <svg class="w-full h-56 my-2" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Orbital Ring -->
+                <ellipse cx="160" cy="112" rx="142" ry="44" transform="rotate(-12 160 112)" stroke="#ab003c" stroke-width="1.5" stroke-dasharray="5 4" />
+                <!-- Floor P3 Top Deck -->
+                <polygon points="160,26 266,62 160,98 54,62" fill="#1c2538" stroke="#34d399" stroke-width="1.5" />
+                <text x="160" y="66" fill="#ffffff" font-family="Audiowide, sans-serif" font-size="11" text-anchor="middle">FLOOR P3 · EV</text>
+                <!-- Floor P2 Middle Deck -->
+                <polygon points="160,76 266,112 160,148 54,112" fill="#161d2c" stroke="#f59e0b" stroke-width="1.5" />
+                <text x="160" y="116" fill="#ffffff" font-family="Audiowide, sans-serif" font-size="11" text-anchor="middle">FLOOR P2 · MID</text>
+                <!-- Floor P1 Ground Deck -->
+                <polygon points="160,126 266,162 160,198 54,162" fill="#111622" stroke="#ab003c" stroke-width="1.8" />
+                <text x="160" y="166" fill="#ffffff" font-family="Audiowide, sans-serif" font-size="11" text-anchor="middle">FLOOR P1 · MAIN</text>
+                <!-- East Ramp Connector -->
+                <path d="M254 156 L276 112 L254 68" stroke="#ab003c" stroke-width="2.5" stroke-linecap="square" />
+                <circle cx="276" cy="112" r="4" fill="#ab003c" />
+              </svg>
+              <div class="grid grid-cols-3 gap-2 pt-2 border-t border-[#262f42] text-center mono text-[11px]">
+                <div>
+                  <div class="text-[#6f7787] text-[9px]">LEVEL P1</div>
+                  <div id="home-p1-count" class="text-[#34d399] font-semibold">4 FREE</div>
+                </div>
+                <div>
+                  <div class="text-[#6f7787] text-[9px]">LEVEL P2</div>
+                  <div id="home-p2-count" class="text-[#34d399] font-semibold">4 FREE</div>
+                </div>
+                <div>
+                  <div class="text-[#6f7787] text-[9px]">LEVEL P3</div>
+                  <div id="home-p3-count" class="text-[#34d399] font-semibold">6 FREE</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Hero Copy & CTA -->
+          <div class="lg:col-span-7 space-y-5 text-center lg:text-left">
+            <div class="mono text-xs uppercase tracking-[0.2em] text-[#ab003c] font-semibold">
+              142 MERIDIAN WAY · LEVELS P1, P2 &amp; P3
+            </div>
+            <h1 class="font-audiowide text-3xl sm:text-5xl text-white uppercase leading-tight">
+              Multi-Level<br />Smart Parking
+            </h1>
+            <p class="font-audiowide text-sm sm:text-base text-[#d0d5df] uppercase tracking-wider">
+              Automated Bay-Level 3D Wayfinding
+            </p>
+            <p class="text-sm text-[#a3a8b5] max-w-xl mx-auto lg:mx-0 leading-relaxed">
+              Overhead bay sensors monitor all 48 spaces across three decks in real time. Hold a bay before entry, follow hands-free 3D aisle guidance to your stall, and exit without ticket barriers.
+            </p>
+            <div class="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+              <a href="#/reserve" class="space-btn-crimson px-6 py-3 text-xs">
+                Reserve a bay
+              </a>
+              <a href="#/my-parking" class="space-btn-plum px-6 py-3 text-xs">
+                Launch 3D map
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Space Science 4-Column "FEATURED DECKS & ZONES" Strip -->
+        <div class="mt-10">
+          <div class="bg-[#000000]/80 border border-[#262f42] px-4 py-2.5 text-center">
+            <h2 class="font-audiowide text-xs sm:text-sm text-white uppercase tracking-[0.14em]">
+              Featured Decks &amp; Zones
+            </h2>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 border-x border-b border-[#262f42] bg-[#111622]">
+            <a href="#/reserve" class="group p-4 border-b lg:border-b-0 border-r border-[#262f42] hover:bg-[#161d2c] transition-colors">
+              <div class="h-24 bg-[#0b0e14] border border-[#262f42] flex items-center justify-center mb-3">
+                <span class="font-audiowide text-2xl text-[#34d399] group-hover:scale-105 transition-transform">P1</span>
+              </div>
+              <div class="font-audiowide text-xs text-white uppercase">Floor P1 · Ground</div>
+              <div class="text-[11px] text-[#a3a8b5] mt-1">Closest to main lobby lifts</div>
+            </a>
+
+            <a href="#/reserve" class="group p-4 border-b lg:border-b-0 lg:border-r border-[#262f42] hover:bg-[#161d2c] transition-colors">
+              <div class="h-24 bg-[#0b0e14] border border-[#262f42] flex items-center justify-center mb-3">
+                <span class="font-audiowide text-2xl text-[#fbbf24] group-hover:scale-105 transition-transform">P2</span>
+              </div>
+              <div class="font-audiowide text-xs text-white uppercase">Floor P2 · Middle</div>
+              <div class="text-[11px] text-[#a3a8b5] mt-1">Direct ramp access in &amp; out</div>
+            </a>
+
+            <a href="#/reserve" class="group p-4 border-r border-[#262f42] hover:bg-[#161d2c] transition-colors">
+              <div class="h-24 bg-[#0b0e14] border border-[#262f42] flex items-center justify-center mb-3">
+                <span class="font-audiowide text-2xl text-[#38bdf8] group-hover:scale-105 transition-transform">P3 · EV</span>
+              </div>
+              <div class="font-audiowide text-xs text-white uppercase">Floor P3 · Top Deck</div>
+              <div class="text-[11px] text-[#a3a8b5] mt-1">8 × 22 kW EV &amp; accessible bays</div>
+            </a>
+
+            <a href="#/my-parking" class="group p-4 hover:bg-[#161d2c] transition-colors">
+              <div class="h-24 bg-[#0b0e14] border border-[#262f42] flex items-center justify-center mb-3">
+                <span class="font-audiowide text-lg text-[#ab003c] group-hover:scale-105 transition-transform">3D NAV</span>
+              </div>
+              <div class="font-audiowide text-xs text-white uppercase">Zero-Tap Guidance</div>
+              <div class="text-[11px] text-[#a3a8b5] mt-1">Auto-floor isolation &amp; check-in</div>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Classic Space Science Dark Plum Mission Band (#3c0f38) -->
+      <div class="bg-[#3c0f38] border-y border-[#5e1958] py-8 px-4 sm:px-6">
+        <div class="max-w-4xl mx-auto text-center space-y-3">
+          <h2 class="font-audiowide text-xl sm:text-2xl text-white uppercase tracking-wider">
+            Facility Operations Protocol
+          </h2>
+          <p class="text-xs sm:text-sm text-[#e5d4e4] leading-relaxed max-w-2xl mx-auto">
+            Select any open green bay on Floors P1, P2, or P3. Turn-by-turn 3D guidance engages automatically on entry, isolates your active floor in motion, verifies arrival via ceiling sensor, and clears your bay upon exit.
+          </p>
+        </div>
+      </div>
+
+      <!-- Space Science Two-Column Lower Section -->
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Left 6 Cols: Specifications & Steps -->
+        <div class="lg:col-span-6 space-y-4">
+          <h3 class="font-audiowide text-base text-white uppercase border-b border-[#262f42] pb-2.5">
+            Facility Specifications
+          </h3>
+          <div class="grid grid-cols-3 gap-3">
+            <div class="space-card p-3.5">
+              <div class="text-[10px] uppercase text-[#a3a8b5]">Hours</div>
+              <div class="font-audiowide text-xs text-white mt-1">24 / 7 OPEN</div>
+            </div>
+            <div class="space-card p-3.5">
+              <div class="text-[10px] uppercase text-[#a3a8b5]">Clearance</div>
+              <div class="mono text-xs font-semibold text-[#34d399] mt-1">2.15 METERS</div>
+            </div>
+            <div class="space-card p-3.5">
+              <div class="text-[10px] uppercase text-[#a3a8b5]">Capacity</div>
+              <div class="mono text-xs font-semibold text-white mt-1">48 BAYS</div>
+            </div>
+          </div>
+
+          <div class="space-card p-4 space-y-3">
+            <div class="flex items-start gap-3">
+              <span class="mono text-xs px-2 py-0.5 bg-[#ab003c] text-white font-semibold">01</span>
+              <div class="text-xs text-[#a3a8b5]"><strong class="text-white">Hold a Green Bay:</strong> Reserve any available stall across 3 decks; status locks to amber immediately.</div>
+            </div>
+            <div class="flex items-start gap-3">
+              <span class="mono text-xs px-2 py-0.5 bg-[#ab003c] text-white font-semibold">02</span>
+              <div class="text-xs text-[#a3a8b5]"><strong class="text-white">Hands-Free Guidance:</strong> Follow the painted aisle ribbon up the East ramp with active deck isolation.</div>
+            </div>
+            <div class="flex items-start gap-3">
+              <span class="mono text-xs px-2 py-0.5 bg-[#ab003c] text-white font-semibold">03</span>
+              <div class="text-xs text-[#a3a8b5]"><strong class="text-white">Automated Sensor Lock:</strong> Ceiling sensors confirm arrival and release the bay automatically when you depart.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 6 Cols: Quick Bay Type Assignment Widget -->
+        <div class="lg:col-span-6 space-y-4">
+          <h3 class="font-audiowide text-base text-white uppercase border-b border-[#262f42] pb-2.5">
+            Instant Bay Assignment
+          </h3>
+          <div class="space-card p-5 space-y-4">
+            <p class="text-xs text-[#a3a8b5] leading-relaxed">
+              Need immediate routing without browsing the full floor schematic? Choose a preferred deck or charger category below to dispatch your vehicle directly.
+            </p>
+            <div>
+              <label for="home-pref-select" class="block font-audiowide text-[11px] text-white uppercase mb-2">
+                Select Bay Category
+              </label>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <select
+                  id="home-pref-select"
+                  class="flex-1 px-3 py-2.5 bg-[#0b0e14] border border-[#35415a] text-xs text-white focus:outline-none focus:border-[#ab003c]"
+                >
+                  <option value="ANY">Nearest free bay (any level)</option>
+                  <option value="P1">Floor P1 (closest to lifts)</option>
+                  <option value="EV">EV charger bay (Floor P3)</option>
+                  <option value="Accessible">Accessible bay (Floor P3)</option>
+                </select>
+                <button
+                  id="home-assign-btn"
+                  type="button"
+                  class="space-btn-crimson px-5 py-2.5 text-xs cursor-pointer shrink-0"
+                >
+                  Assign &amp; guide
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 2: #/reserve — PICK A BAY YOU LIKE                             -->
+    <!-- =================================================================== -->
+    <section id="page-reserve" class="page-section hidden max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <!-- Page Header -->
+      <div class="flex flex-wrap items-start justify-between gap-4 border-b border-[#262f42] pb-5">
+        <div>
+          <div class="mono text-[11px] tracking-[0.16em] text-[#ab003c] uppercase font-semibold">
+            Multi-Level Car Park · Meridian One
+          </div>
+          <h1 class="font-audiowide text-2xl sm:text-3xl text-white uppercase mt-1">
+            Pick a bay you like
+          </h1>
+          <p class="text-xs sm:text-sm text-[#a3a8b5] mt-1 max-w-lg leading-relaxed">
+            Green bays are free right now. Tap one to hold it — we’ll generate your pass and start automatic 3D guidance to the stall.
+          </p>
+        </div>
+
+        <div class="px-3.5 py-2 bg-[#111622] border border-[#10b981] text-[#34d399] text-xs font-medium inline-flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-[#10b981]"></span>
+          <span id="reserve-free-count" class="mono font-semibold">14 free</span>
+        </div>
+      </div>
+
+      <!-- Floor & Bay Category Filters -->
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        <div class="inline-flex items-center bg-[#111622] border border-[#262f42] p-1 gap-1" role="group" aria-label="Floor filter">
+          <button type="button" data-floor="ALL" class="flt-floor px-3 py-1.5 bg-[#ab003c] text-white font-audiowide text-[10px] uppercase cursor-pointer">All floors</button>
+          <button type="button" data-floor="P1" class="flt-floor px-3 py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer">Floor P1</button>
+          <button type="button" data-floor="P2" class="flt-floor px-3 py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer">Floor P2</button>
+          <button type="button" data-floor="P3" class="flt-floor px-3 py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer">Floor P3</button>
+        </div>
+
+        <div class="inline-flex items-center flex-wrap bg-[#111622] border border-[#262f42] p-1 gap-1" role="group" aria-label="Bay category filter">
+          <button type="button" data-cat="ALL" class="flt-cat px-3 py-1.5 bg-[#ab003c] text-white font-audiowide text-[10px] uppercase cursor-pointer">Any bay</button>
+          <button type="button" data-cat="Standard" class="flt-cat px-3 py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer">Standard</button>
+          <button type="button" data-cat="Public" class="flt-cat px-3 py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer">Public</button>
+          <button type="button" data-cat="EV" class="flt-cat px-3 py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer">EV</button>
+          <button type="button" data-cat="Accessible" class="flt-cat px-3 py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer">Accessible</button>
+        </div>
+      </div>
+
+      <!-- Two-Column Floorplan + Sticky Booking Card -->
+      <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 7 Cols: 3-Floor Schematic -->
+        <div class="lg:col-span-7 space-card p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs pb-4 border-b border-[#262f42]">
+            <div class="flex items-center gap-4 text-[#a3a8b5]">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#10b981]"></span> Free</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#f59e0b]"></span> Reserved</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#e11d48]"></span> Taken</span>
+            </div>
+            <div class="inline-flex items-center gap-1.5 text-white font-medium">
+              <span class="w-2.5 h-2.5 border-2 border-white"></span>
+              Your pick
+            </div>
+          </div>
+
+          <div id="reserve-grid-host" class="mt-5 space-y-6"></div>
+        </div>
+
+        <!-- Right 5 Cols: Holding For You Form -->
+        <div class="lg:col-span-5 space-card p-5 sm:p-6 lg:sticky lg:top-20">
+          <div class="flex items-start justify-between border-b border-[#262f42] pb-4">
+            <div>
+              <div class="mono text-[10px] tracking-[0.16em] text-[#ab003c] uppercase font-semibold">Holding for you</div>
+              <div id="hold-bay-heading" class="font-audiowide text-2xl sm:text-3xl text-white mt-1">Bay P1-06</div>
+              <div id="hold-bay-sub" class="text-xs text-[#a3a8b5] mt-1">P1 · Standard bay</div>
+            </div>
+            <button
+              id="btn-cycle-bay"
+              type="button"
+              class="px-3 py-1.5 bg-[#161d2c] border border-[#35415a] hover:border-[#ab003c] text-xs font-medium text-white cursor-pointer"
+            >
+              Change
+            </button>
+          </div>
+
+          <form id="form-hold-bay" class="mt-5 space-y-4">
+            <div>
+              <label class="block font-audiowide text-[10px] text-[#d0d5df] uppercase mb-1.5">I'm here as</label>
+              <div class="grid grid-cols-2 gap-1 bg-[#0b0e14] p-1 border border-[#262f42]">
+                <button
+                  type="button"
+                  data-role="Employee"
+                  class="btn-role py-1.5 bg-[#ab003c] text-white font-audiowide text-[10px] uppercase cursor-pointer"
+                >
+                  Employee
+                </button>
+                <button
+                  type="button"
+                  data-role="Public"
+                  class="btn-role py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer"
+                >
+                  Public
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label for="inp-driver-name" class="block font-audiowide text-[10px] text-[#d0d5df] uppercase mb-1.5">Your name</label>
+              <input
+                id="inp-driver-name"
+                type="text"
+                placeholder="e.g. Priya Sharma"
+                value="Priya Sharma"
+                required
+                class="w-full px-3 py-2 bg-[#0b0e14] border border-[#35415a] text-xs text-white placeholder-[#6f7787] focus:outline-none focus:border-[#ab003c]"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="inp-plate" class="block font-audiowide text-[10px] text-[#d0d5df] uppercase mb-1.5">Vehicle number</label>
+                <input
+                  id="inp-plate"
+                  type="text"
+                  placeholder="KA 05 AB 1234"
+                  value="KA 05 AB 1234"
+                  required
+                  class="w-full px-3 py-2 bg-[#0b0e14] border border-[#35415a] mono text-xs uppercase text-white placeholder-[#6f7787] focus:outline-none focus:border-[#ab003c]"
+                />
+              </div>
+              <div>
+                <label for="inp-phone" class="block font-audiowide text-[10px] text-[#d0d5df] uppercase mb-1.5">Phone <span class="font-sans text-[#6f7787] normal-case">(optional)</span></label>
+                <input
+                  id="inp-phone"
+                  type="tel"
+                  placeholder="98765 43210"
+                  value="98765 43210"
+                  class="w-full px-3 py-2 bg-[#0b0e14] border border-[#35415a] mono text-xs text-white placeholder-[#6f7787] focus:outline-none focus:border-[#ab003c]"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-3 space-btn-crimson text-xs cursor-pointer"
+            >
+              Hold this bay
+            </button>
+
+            <div class="text-center text-[11px] text-[#a3a8b5]">
+              Turn-by-turn 3D guidance starts automatically once held.
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 3: #/my-parking — 3D MULTI-LEVEL CAR PARK & AUTO-GUIDANCE      -->
+    <!-- =================================================================== -->
+    <section id="page-my-parking" class="page-section hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-4">
+      <!-- Automatic Turn-by-Turn Guidance Strip -->
+      <div class="space-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-l-4 border-l-[#ab003c]">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="w-10 h-10 bg-[#ab003c] text-white flex items-center justify-center shrink-0">
+            <svg id="guidance-arrow" class="w-5 h-5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="square" stroke-linejoin="miter" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="guidance-badge" class="px-2 py-0.5 text-[11px] font-semibold bg-[#f59e0b]/20 border border-[#f59e0b] text-[#fbbf24]">
+                On hold · Guiding
+              </span>
+              <span id="guidance-meta" class="mono text-xs text-[#a3a8b5]">
+                KA 05 AB 1234 · Priya Sharma · Floor P1
+              </span>
+            </div>
+            <div id="guidance-headline" class="font-audiowide text-base sm:text-lg text-white mt-1">
+              Proceed straight from Entrance along Floor P1 aisle to Bay P1-06
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <div class="bg-[#0b0e14] border border-[#262f42] px-3.5 py-2 min-w-[172px]">
+            <div class="flex items-center justify-between text-[11px] text-[#a3a8b5]">
+              <span id="guidance-metric-label">Distance to bay</span>
+              <span id="guidance-dist" class="mono font-semibold text-white">-- m</span>
+            </div>
+            <div class="mt-1.5 w-full h-1.5 bg-[#262f42] overflow-hidden">
+              <div id="guidance-bar" class="h-full bg-[#10b981] transition-all duration-150" style="width: 12%"></div>
+            </div>
+          </div>
+
+          <button
+            id="btn-find-car"
+            type="button"
+            class="hidden px-3.5 py-2 bg-[#10b981]/20 hover:bg-[#10b981]/30 border border-[#10b981] text-[#34d399] font-audiowide text-[10px] uppercase cursor-pointer"
+          >
+            Find my car
+          </button>
+
+          <button
+            id="btn-leave-bay"
+            type="button"
+            class="px-3.5 py-2 bg-[#161d2c] hover:bg-[#222c42] border border-[#35415a] text-white font-audiowide text-[10px] uppercase cursor-pointer"
+          >
+            Leave bay
+          </button>
+        </div>
+      </div>
+
+      <!-- 3D Structural Model + Digital Pass -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <!-- Left 8 Cols: 3-Floor Architectural Model -->
+        <div class="lg:col-span-8 space-card overflow-hidden flex flex-col">
+          <!-- Controls Header -->
+          <div class="bg-[#0b0e14] border-b border-[#262f42] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1 flex-wrap">
+              <span class="text-[#a3a8b5] mr-1 font-audiowide text-[10px] uppercase">Deck:</span>
+              <button type="button" data-deck="AUTO" class="btn-deck px-2.5 py-1 bg-[#ab003c] text-white font-audiowide text-[10px] uppercase cursor-pointer">Auto</button>
+              <button type="button" data-deck="ALL" class="btn-deck px-2.5 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer">All</button>
+              <button type="button" data-deck="P1" class="btn-deck px-2.5 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer">P1</button>
+              <button type="button" data-deck="P2" class="btn-deck px-2.5 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer">P2</button>
+              <button type="button" data-deck="P3" class="btn-deck px-2.5 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer">P3</button>
+            </div>
+
+            <div class="flex items-center gap-1 flex-wrap">
+              <button type="button" data-view="follow" class="btn-view px-2.5 py-1 bg-[#3c0f38] border border-[#721f6b] text-white font-audiowide text-[10px] uppercase cursor-pointer">Follow</button>
+              <button type="button" data-view="overview" class="btn-view px-2.5 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer">Overview</button>
+              <button type="button" data-view="top" class="btn-view px-2.5 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer">Top</button>
+              <span class="mx-1 text-[#262f42]">|</span>
+              <button type="button" data-rate="1" class="btn-rate px-2 py-1 bg-[#10b981]/20 border border-[#10b981] text-[#34d399] mono text-[11px] font-semibold cursor-pointer">1×</button>
+              <button type="button" data-rate="2" class="btn-rate px-2 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] mono text-[11px] cursor-pointer">2×</button>
+              <button type="button" data-rate="0" class="btn-rate px-2 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer">Pause</button>
+            </div>
+          </div>
+
+          <!-- WebGL Canvas -->
+          <div class="relative w-full h-[460px] sm:h-[520px] bg-[#090c12]">
+            <div id="three-viewport" class="w-full h-full"></div>
+            <div id="three-markers" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+            <div class="absolute bottom-3 left-3 right-3 bg-[#0b0e14]/92 border border-[#262f42] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="mono text-white flex items-center gap-2 flex-wrap">
+                <span>
+                  <span id="readout-floor" class="font-semibold text-[#34d399]">Floor P1</span> ·
+                  <span id="readout-pos" class="text-[#d0d5df]">X -13.5m, Z 0.0m</span>
+                </span>
+                <span id="deck-isolation-pill" class="px-2 py-0.5 bg-[#10b981]/15 border border-[#10b981] text-[#34d399] text-[10px]">
+                  Active Floor: P1 (Other floors hidden)
+                </span>
+              </div>
+              <div class="text-[#a3a8b5]">
+                Click any green bay in 3D to switch · Drag to orbit · Scroll to zoom
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 4 Cols: Bay Pass & Quick Re-Route -->
+        <div class="lg:col-span-4 space-card p-5 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-start justify-between border-b border-[#262f42] pb-3.5">
+              <div>
+                <div class="mono text-[10px] tracking-[0.16em] text-[#ab003c] uppercase font-semibold">Active bay pass</div>
+                <div id="pass-title" class="font-audiowide text-2xl text-white mt-1">Bay P1-06</div>
+              </div>
+              <span id="pass-pill" class="px-2.5 py-1 text-xs font-semibold bg-[#f59e0b]/20 border border-[#f59e0b] text-[#fbbf24]">
+                On hold
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="p-3 bg-[#0b0e14] border border-[#262f42]">
+                <div class="text-[#6f7787] text-[10px] uppercase">Deck</div>
+                <div id="pass-deck" class="font-semibold text-white mt-0.5">Floor P1 · Ground</div>
+              </div>
+              <div class="p-3 bg-[#0b0e14] border border-[#262f42]">
+                <div class="text-[#6f7787] text-[10px] uppercase">Category</div>
+                <div id="pass-cat" class="font-semibold text-white mt-0.5">Standard</div>
+              </div>
+              <div class="p-3 bg-[#0b0e14] border border-[#262f42]">
+                <div class="text-[#6f7787] text-[10px] uppercase">Registration</div>
+                <div id="pass-reg" class="mono font-semibold text-white mt-0.5">KA 05 AB 1234</div>
+              </div>
+              <div class="p-3 bg-[#0b0e14] border border-[#262f42]">
+                <div id="pass-session-label" class="text-[#6f7787] text-[10px] uppercase">Check-in</div>
+                <div id="pass-session-val" class="mono font-semibold text-[#34d399] mt-0.5">Overhead sensor</div>
+              </div>
+            </div>
+
+            <!-- Post-Parking Session & Portal Actions -->
+            <div id="parked-utility-box" class="hidden p-3 bg-[#3c0f38]/60 border border-[#721f6b] space-y-2.5">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="font-semibold text-white">Session active · Lift lobby 32m West</span>
+                <span id="pass-checked-in-at" class="mono text-[#e5d4e4]">In at --:--</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <a
+                  href="#/reserve"
+                  class="py-2 px-2.5 bg-[#0b0e14] hover:bg-[#161d2c] border border-[#35415a] text-white font-audiowide text-[10px] uppercase text-center transition-colors"
+                >
+                  + Hold 2nd bay
+                </a>
+                <a
+                  href="#/operations"
+                  class="py-2 px-2.5 bg-[#0b0e14] hover:bg-[#161d2c] border border-[#35415a] text-white font-audiowide text-[10px] uppercase text-center transition-colors"
+                >
+                  Operations desk
+                </a>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span id="pass-switch-heading" class="font-audiowide text-[10px] text-white uppercase">Switch to another open bay</span>
+                <span id="pass-free-total" class="mono text-[11px] text-[#34d399] font-semibold">14 free</span>
+              </div>
+              <div id="pass-switch-grid" class="grid grid-cols-4 gap-1.5 max-h-44 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <div id="pass-footer-note" class="pt-3 border-t border-[#262f42] text-[11px] text-[#a3a8b5] leading-relaxed">
+            When your vehicle pulls into <strong id="pass-note-bay" class="text-white font-semibold">Bay P1-06</strong>, the bay sensor automatically marks your pass as <span class="text-[#fb7185] font-semibold">Parked</span>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 4: #/live-board — ENTRANCE DISPLAY BOARD                       -->
+    <!-- =================================================================== -->
+    <section id="page-live-board" class="page-section hidden max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-4 border-b border-[#262f42] pb-5">
+        <div>
+          <div class="mono text-[11px] tracking-[0.16em] text-[#ab003c] uppercase font-semibold">
+            Entrance Arrival Telemetry · Meridian One
+          </div>
+          <h1 class="font-audiowide text-2xl sm:text-3xl text-white uppercase mt-1">
+            Live bay availability
+          </h1>
+          <p class="text-xs sm:text-sm text-[#a3a8b5] mt-1">
+            Updated directly by overhead stall sensors across Floors P1, P2, and P3.
+          </p>
+        </div>
+
+        <a
+          href="#/reserve"
+          class="space-btn-crimson px-5 py-2.5 text-xs"
+        >
+          Reserve a bay
+        </a>
+      </div>
+
+      <!-- 3 Deck Display Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="space-card p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-audiowide text-lg text-white uppercase">Floor P1</span>
+              <span class="px-2 py-0.5 bg-[#0b0e14] border border-[#262f42] text-[#a3a8b5] text-[10px] uppercase">Ground level</span>
+            </div>
+            <div class="text-xs text-[#a3a8b5] mt-1">Closest to the lifts · 16 bays</div>
+          </div>
+          <div class="my-6">
+            <div id="lb-p1-num" class="font-audiowide text-5xl text-[#34d399]">4</div>
+            <div class="text-xs text-[#a3a8b5] uppercase tracking-wider mt-1">spaces available</div>
+          </div>
+          <div id="lb-p1-strip" class="grid grid-cols-8 gap-1"></div>
+        </div>
+
+        <div class="space-card p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-audiowide text-lg text-white uppercase">Floor P2</span>
+              <span class="px-2 py-0.5 bg-[#0b0e14] border border-[#262f42] text-[#a3a8b5] text-[10px] uppercase">Middle level</span>
+            </div>
+            <div class="text-xs text-[#a3a8b5] mt-1">Quick in and out · 16 bays</div>
+          </div>
+          <div class="my-6">
+            <div id="lb-p2-num" class="font-audiowide text-5xl text-[#34d399]">4</div>
+            <div class="text-xs text-[#a3a8b5] uppercase tracking-wider mt-1">spaces available</div>
+          </div>
+          <div id="lb-p2-strip" class="grid grid-cols-8 gap-1"></div>
+        </div>
+
+        <div class="space-card p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-audiowide text-lg text-white uppercase">Floor P3</span>
+              <span class="px-2 py-0.5 bg-[#0b0e14] border border-[#262f42] text-[#a3a8b5] text-[10px] uppercase">Top level</span>
+            </div>
+            <div class="text-xs text-[#a3a8b5] mt-1">EV chargers &amp; accessible bays · 16 bays</div>
+          </div>
+          <div class="my-6">
+            <div id="lb-p3-num" class="font-audiowide text-5xl text-[#34d399]">6</div>
+            <div class="text-xs text-[#a3a8b5] uppercase tracking-wider mt-1">spaces available</div>
+          </div>
+          <div id="lb-p3-strip" class="grid grid-cols-8 gap-1"></div>
+        </div>
+      </div>
+
+      <!-- EV & Accessible Summary + Recent Sensor Activity -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 space-card p-5 space-y-3">
+          <div class="font-audiowide text-xs text-white uppercase">Dedicated bays (Floor P3)</div>
+          <div class="flex items-center justify-between py-2.5 border-b border-[#262f42] text-xs">
+            <span class="text-[#a3a8b5]">EV charging bays (P3-01 – P3-08)</span>
+            <span id="lb-ev-summary" class="mono font-semibold text-[#34d399]">4 of 8 free</span>
+          </div>
+          <div class="flex items-center justify-between py-1.5 text-xs">
+            <span class="text-[#a3a8b5]">Accessible bays (P3-09 – P3-12)</span>
+            <span id="lb-acc-summary" class="mono font-semibold text-[#34d399]">2 of 4 free</span>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-card p-5">
+          <div class="flex items-center justify-between pb-2.5 border-b border-[#262f42]">
+            <span class="font-audiowide text-xs text-white uppercase">Recent bay sensor updates</span>
+            <span class="mono text-[11px] text-[#ab003c] font-semibold">LIVE FEED</span>
+          </div>
+          <ul id="lb-event-feed" class="divide-y divide-[#262f42] text-xs mt-1"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 5: #/operations — OPERATIONS DESK                              -->
+    <!-- =================================================================== -->
+    <section id="page-operations" class="page-section hidden max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div class="flex flex-wrap items-start justify-between gap-4 border-b border-[#262f42] pb-5">
+        <div>
+          <div class="mono text-[11px] tracking-[0.16em] text-[#ab003c] uppercase font-semibold">
+            Operations desk
+          </div>
+          <h1 class="font-audiowide text-2xl sm:text-3xl text-white uppercase mt-1">
+            Meridian One · Multi-level car park
+          </h1>
+          <p class="text-xs sm:text-sm text-[#a3a8b5] mt-1 max-w-lg leading-relaxed">
+            Everything happening in the car park right now — check cars in as the sensor sees them, or free a bay when someone drives off.
+          </p>
+        </div>
+
+        <button
+          id="btn-ops-refresh"
+          type="button"
+          class="px-4 py-2 bg-[#111622] hover:bg-[#161d2c] border border-[#35415a] font-audiowide text-[10px] uppercase text-white inline-flex items-center gap-2 cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5 text-[#ab003c]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Refresh
+        </button>
+      </div>
+
+      <!-- 4 Summary Metrics -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="space-card p-4 border-t-2 border-t-[#10b981]">
+          <div class="font-audiowide text-[10px] uppercase text-[#a3a8b5]">Available</div>
+          <div id="ops-avail" class="font-audiowide text-3xl text-[#34d399] mt-1.5">14</div>
+          <div class="text-[11px] text-[#6f7787] mt-1">Ready for a car</div>
+        </div>
+
+        <div class="space-card p-4 border-t-2 border-t-[#f59e0b]">
+          <div class="font-audiowide text-[10px] uppercase text-[#a3a8b5]">On hold</div>
+          <div id="ops-hold" class="font-audiowide text-3xl text-[#fbbf24] mt-1.5">4</div>
+          <div class="text-[11px] text-[#6f7787] mt-1">Reserved in the app</div>
+        </div>
+
+        <div class="space-card p-4 border-t-2 border-t-[#e11d48]">
+          <div class="font-audiowide text-[10px] uppercase text-[#a3a8b5]">Occupied</div>
+          <div id="ops-occ" class="font-audiowide text-3xl text-white mt-1.5">30</div>
+          <div class="text-[11px] text-[#6f7787] mt-1">Sensor says parked</div>
+        </div>
+
+        <div class="space-card p-4 border-t-2 border-t-[#ab003c]">
+          <div class="font-audiowide text-[10px] uppercase text-[#a3a8b5]">Occupancy</div>
+          <div id="ops-pct" class="font-audiowide text-3xl text-white mt-1.5">71%</div>
+          <div class="text-[11px] text-[#6f7787] mt-1">48 bays total</div>
+        </div>
+      </div>
+
+      <!-- Two-Column Operations Desk -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 5 Cols: Active Vehicles Queue -->
+        <div class="lg:col-span-5 space-card p-5">
+          <div class="flex items-center justify-between pb-3 border-b border-[#262f42]">
+            <h2 class="font-audiowide text-xs text-white uppercase">Cars on hold or parked</h2>
+            <span id="ops-list-count" class="mono text-xs text-[#34d399] font-semibold">7</span>
+          </div>
+          <div id="ops-queue-list" class="divide-y divide-[#262f42] mt-1 max-h-[540px] overflow-y-auto"></div>
+        </div>
+
+        <!-- Right 7 Cols: Live 48-Bay Schematic -->
+        <div class="lg:col-span-7 space-card p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs pb-4 border-b border-[#262f42]">
+            <div class="flex items-center gap-4 text-[#a3a8b5]">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#10b981]"></span> Free</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#f59e0b]"></span> Reserved</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#e11d48]"></span> Taken</span>
+            </div>
+            <div class="inline-flex items-center gap-1.5 text-white font-medium">
+              <span class="w-2.5 h-2.5 border-2 border-white"></span>
+              Your pick
+            </div>
+          </div>
+
+          <div id="ops-grid-host" class="mt-5 space-y-6"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- CLASSIC SPACE SCIENCE DOUBLE-BAND FOOTER                              -->
+  <!-- ===================================================================== -->
+  <footer class="mt-14">
+    <!-- Connect / Telemetry Strip -->
+    <div class="bg-[#a3a3a3] text-[#0b0e14] border-t border-[#262f42]">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="font-audiowide text-xs sm:text-sm uppercase tracking-wider text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]">
+          Scan QR at Entrance · No App, No Account
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="#/home" class="px-2.5 py-1 bg-[#111622] text-white font-audiowide text-[10px] uppercase hover:bg-[#ab003c] transition-colors">Home</a>
+          <a href="#/reserve" class="px-2.5 py-1 bg-[#111622] text-white font-audiowide text-[10px] uppercase hover:bg-[#ab003c] transition-colors">Bays</a>
+          <a href="#/my-parking" class="px-2.5 py-1 bg-[#111622] text-white font-audiowide text-[10px] uppercase hover:bg-[#ab003c] transition-colors">3D Map</a>
+          <a href="#/operations" class="px-2.5 py-1 bg-[#111622] text-white font-audiowide text-[10px] uppercase hover:bg-[#ab003c] transition-colors">Desk</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Dark Copyright Strip -->
+    <div class="bg-[#000000] text-[#a3a8b5] py-4 px-4 sm:px-6">
+      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] uppercase tracking-wider">
+        <div>&copy; Meridian One Smart Parking · All Rights Reserved</div>
+        <div class="mono text-[10px] text-[#6f7787]">48-Bay Automated Sensor Grid · Levels P1–P3</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Subtle Space Science Notification Banner -->
+  <div id="notice-banner" class="hidden fixed bottom-5 right-5 z-50 bg-[#111622] border border-[#35415a] border-l-4 border-l-[#ab003c] shadow-lg px-4 py-3 max-w-xs">
+    <div id="notice-kicker" class="font-audiowide text-[10px] uppercase tracking-wider text-[#ab003c]">Bay sensor</div>
+    <div id="notice-title" class="text-xs font-semibold text-white mt-0.5">Parked in Bay P1-06</div>
+    <div id="notice-body" class="text-[11px] text-[#a3a8b5] mt-0.5">Arrival confirmed automatically.</div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION ENGINE: 48-BAY STORE, ROUTER & 3D ARCHITECTURAL MODEL     -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // -----------------------------------------------------------------------
+    // 1. MULTI-LEVEL BAY INVENTORY (48 BAYS ACROSS P1, P2, P3)
+    // -----------------------------------------------------------------------
+    const LEVELS = [
+      { id: 'P1', label: 'Floor P1', note: 'Ground level · closest to the lifts', y: 0 },
+      { id: 'P2', label: 'Floor P2', note: 'Middle level · quick in and out', y: 5.4 },
+      { id: 'P3', label: 'Floor P3', note: 'Top level · EV chargers & accessible bays', y: 10.8 }
+    ];
+
+    const SEED_BAYS = [
+      // Floor P1 (4 free, 2 hold, 10 taken)
+      { id: 'P1-01', floor: 'P1', num: 1,  type: 'Standard', status: 'taken', plate: 'KA 41 GG 5521', driver: 'Meera J.',   role: 'Employee', time: '14:04' },
+      { id: 'P1-02', floor: 'P1', num: 2,  type: 'Standard', status: 'taken', plate: 'KA 03 MN 8412', driver: 'Rohan K.',   role: 'Public',   time: '21:47' },
+      { id: 'P1-03', floor: 'P1', num: 3,  type: 'Standard', status: 'taken', plate: 'KA 05 TR 2190', driver: 'Siddharth',  role: 'Employee', time: '19:15' },
+      { id: 'P1-04', floor: 'P1', num: 4,  type: 'Standard', status: 'hold',  plate: 'KA 02 LP 7741', driver: 'Ananya R.',  role: 'Employee', time: '21:52' },
+      { id: 'P1-05', floor: 'P1', num: 5,  type: 'Standard', status: 'taken', plate: 'KA 51 HQ 3094', driver: 'Karthik V.', role: 'Public',   time: '18:40' },
+      { id: 'P1-06', floor: 'P1', num: 6,  type: 'Standard', status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P1-07', floor: 'P1', num: 7,  type: 'Standard', status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P1-08', floor: 'P1', num: 8,  type: 'Standard', status: 'taken', plate: 'KA 01 MJ 9910', driver: 'Deepak S.',  role: 'Public',   time: '17:22' },
+      { id: 'P1-09', floor: 'P1', num: 9,  type: 'Standard', status: 'taken', plate: 'KA 04 BN 6618', driver: 'Neha M.',    role: 'Employee', time: '16:05' },
+      { id: 'P1-10', floor: 'P1', num: 10, type: 'Public',   status: 'hold',  plate: 'KA 01 XY 6650', driver: 'Ayesha',     role: 'Employee', time: '21:55' },
+      { id: 'P1-11', floor: 'P1', num: 11, type: 'Public',   status: 'taken', plate: 'KA 05 CD 1129', driver: 'Varun P.',   role: 'Public',   time: '15:30' },
+      { id: 'P1-12', floor: 'P1', num: 12, type: 'Public',   status: 'taken', plate: 'KA 03 EF 4481', driver: 'Divya N.',   role: 'Public',   time: '14:50' },
+      { id: 'P1-13', floor: 'P1', num: 13, type: 'Public',   status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P1-14', floor: 'P1', num: 14, type: 'Public',   status: 'taken', plate: 'KA 02 GH 7823', driver: 'Pranav T.',  role: 'Employee', time: '13:18' },
+      { id: 'P1-15', floor: 'P1', num: 15, type: 'Public',   status: 'taken', plate: 'KA 53 JK 5510', driver: 'Kavya R.',   role: 'Public',   time: '12:45' },
+      { id: 'P1-16', floor: 'P1', num: 16, type: 'Public',   status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+
+      // Floor P2 (4 free, 2 hold, 10 taken)
+      { id: 'P2-01', floor: 'P2', num: 1,  type: 'Standard', status: 'hold',  plate: 'KA 09 EV 9003', driver: 'Vikram',     role: 'Employee', time: '14:04' },
+      { id: 'P2-02', floor: 'P2', num: 2,  type: 'Standard', status: 'taken', plate: 'KA 01 PQ 3392', driver: 'Harish G.',  role: 'Public',   time: '16:12' },
+      { id: 'P2-03', floor: 'P2', num: 3,  type: 'Standard', status: 'taken', plate: 'KA 05 RS 8120', driver: 'Shreya L.',  role: 'Employee', time: '15:09' },
+      { id: 'P2-04', floor: 'P2', num: 4,  type: 'Standard', status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P2-05', floor: 'P2', num: 5,  type: 'Standard', status: 'taken', plate: 'KA 04 TU 6041', driver: 'Manoj B.',   role: 'Public',   time: '17:55' },
+      { id: 'P2-06', floor: 'P2', num: 6,  type: 'Standard', status: 'taken', plate: 'KA 02 VW 2918', driver: 'Pooja D.',   role: 'Employee', time: '18:20' },
+      { id: 'P2-07', floor: 'P2', num: 7,  type: 'Standard', status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P2-08', floor: 'P2', num: 8,  type: 'Standard', status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P2-09', floor: 'P2', num: 9,  type: 'Public',   status: 'taken', plate: 'KA 51 YZ 9402', driver: 'Nikhil S.',  role: 'Public',   time: '11:30' },
+      { id: 'P2-10', floor: 'P2', num: 10, type: 'Public',   status: 'taken', plate: 'KA 03 AB 7154', driver: 'Swathi K.',  role: 'Employee', time: '10:45' },
+      { id: 'P2-11', floor: 'P2', num: 11, type: 'Public',   status: 'hold',  plate: 'KA 05 BB 1234', driver: 'Arjun',      role: 'Employee', time: '14:04' },
+      { id: 'P2-12', floor: 'P2', num: 12, type: 'Public',   status: 'taken', plate: 'KA 01 CD 8821', driver: 'Tarun M.',   role: 'Public',   time: '13:50' },
+      { id: 'P2-13', floor: 'P2', num: 13, type: 'Public',   status: 'taken', plate: 'KA 04 EF 3910', driver: 'Sneha V.',   role: 'Public',   time: '14:15' },
+      { id: 'P2-14', floor: 'P2', num: 14, type: 'Public',   status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P2-15', floor: 'P2', num: 15, type: 'Public',   status: 'taken', plate: 'KA 02 GH 5029', driver: 'Abhishek',   role: 'Employee', time: '16:40' },
+      { id: 'P2-16', floor: 'P2', num: 16, type: 'Public',   status: 'taken', plate: 'KA 53 JK 6182', driver: 'Ritika P.',  role: 'Public',   time: '17:05' },
+
+      // Floor P3 (6 free, 0 hold, 10 taken)
+      { id: 'P3-01', floor: 'P3', num: 1,  type: 'EV',         status: 'taken', plate: 'KA 01 EV 1024', driver: 'Gautam R.',  role: 'Employee', time: '09:30' },
+      { id: 'P3-02', floor: 'P3', num: 2,  type: 'EV',         status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P3-03', floor: 'P3', num: 3,  type: 'EV',         status: 'taken', plate: 'KA 05 EV 4419', driver: 'Lakshmi N.', role: 'Public',   time: '11:15' },
+      { id: 'P3-04', floor: 'P3', num: 4,  type: 'EV',         status: 'taken', plate: 'KA 03 EV 7782', driver: 'Suresh K.',  role: 'Employee', time: '12:00' },
+      { id: 'P3-05', floor: 'P3', num: 5,  type: 'EV',         status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P3-06', floor: 'P3', num: 6,  type: 'EV',         status: 'taken', plate: 'KA 02 EV 5590', driver: 'Aditi S.',   role: 'Public',   time: '13:45' },
+      { id: 'P3-07', floor: 'P3', num: 7,  type: 'EV',         status: 'taken', plate: 'KA 04 EV 8813', driver: 'Vinay M.',   role: 'Employee', time: '14:20' },
+      { id: 'P3-08', floor: 'P3', num: 8,  type: 'EV',         status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P3-09', floor: 'P3', num: 9,  type: 'Accessible', status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P3-10', floor: 'P3', num: 10, type: 'Accessible', status: 'taken', plate: 'KA 01 AC 2201', driver: 'Mohan D.',   role: 'Public',   time: '10:15' },
+      { id: 'P3-11', floor: 'P3', num: 11, type: 'Accessible', status: 'taken', plate: 'KA 05 AC 6340', driver: 'Radha V.',   role: 'Public',   time: '11:50' },
+      { id: 'P3-12', floor: 'P3', num: 12, type: 'Accessible', status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P3-13', floor: 'P3', num: 13, type: 'Standard',   status: 'taken', plate: 'KA 03 ST 9102', driver: 'Chetan G.',  role: 'Employee', time: '15:10' },
+      { id: 'P3-14', floor: 'P3', num: 14, type: 'Standard',   status: 'taken', plate: 'KA 02 ST 4721', driver: 'Pallavi K.', role: 'Public',   time: '16:00' },
+      { id: 'P3-15', floor: 'P3', num: 15, type: 'Standard',   status: 'free',  plate: null,            driver: null,         role: null,       time: null },
+      { id: 'P3-16', floor: 'P3', num: 16, type: 'Standard',   status: 'taken', plate: 'KA 51 ST 3380', driver: 'Kiran J.',   role: 'Employee', time: '17:35' }
+    ];
+
+    const BAYS = SEED_BAYS.map(b => {
+      const lvl = LEVELS.find(l => l.id === b.floor);
+      const isNorth = b.num <= 8;
+      const col = isNorth ? (b.num - 1) : (b.num - 9);
+      return {
+        ...b,
+        y: lvl.y,
+        x: -11.2 + col * 3.2,
+        z: isNorth ? -5.0 : 5.0,
+        rotY: isNorth ? 0 : Math.PI
+      };
+    });
+
+    const sensorEvents = [
+      { time: '21:55', bay: 'P1-10', text: 'Hold placed · KA 01 XY 6650' },
+      { time: '21:52', bay: 'P1-04', text: 'Hold placed · KA 02 LP 7741' },
+      { time: '21:47', bay: 'P1-02', text: 'Vehicle parked · KA 03 MN 8412' },
+      { time: '19:15', bay: 'P1-03', text: 'Vehicle parked · KA 05 TR 2190' }
+    ];
+
+    const store = {
+      route: '/home',
+      selectedBayId: 'P1-06',
+      activeBayId: 'P1-06',
+      driverName: 'Priya Sharma',
+      driverPlate: 'KA 05 AB 1234',
+      driverRole: 'Employee',
+      floorFilter: 'ALL',
+      catFilter: 'ALL',
+      deckVisibility: 'AUTO',
+      cameraPreset: 'follow',
+      userOrbitingParked: false,
+      simRate: 1,
+      pathPoints: [],
+      segIndex: 0,
+      segProgress: 0,
+      routeLength: 1,
+      isParked: false,
+      parkedAtMs: null,
+      parkedAtStr: null,
+      isLeaving: false
+    };
+
+    const SVG_EV = `<svg class="w-3 h-3 mt-0.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M9 1.5L4 9h4l-1 5.5L12 7H8l1-5.5z"/></svg>`;
+    const SVG_ACC = `<svg class="w-3 h-3 mt-0.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="3.2" r="1.3"/><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5h3.5l1.5 3.5h1.5M6.2 8.2a3.3 3.3 0 103.6 4.6"/></svg>`;
+
+    // -----------------------------------------------------------------------
+    // 2. HASH ROUTER & NOTIFICATION BANNER
+    // -----------------------------------------------------------------------
+    const ROUTES = ['/home', '/reserve', '/my-parking', '/live-board', '/operations'];
+
+    function navigateTo(route) {
+      const target = ROUTES.includes(route) ? route : '/home';
+      if (window.location.hash !== `#${target}`) {
+        window.location.hash = `#${target}`;
+        return;
+      }
+      store.route = target;
+
+      document.querySelectorAll('.page-section').forEach(el => el.classList.add('hidden'));
+      const section = document.getElementById(`page-${target.slice(1)}`);
+      if (section) section.classList.remove('hidden');
+
+      document.querySelectorAll('.top-link').forEach(link => {
+        link.classList.toggle('is-active', link.dataset.route === target);
+      });
+
+      document.getElementById('mobile-nav-drawer').classList.add('hidden');
+
+      if (target === '/my-parking') {
+        resizeViewport();
+      }
+    }
+
+    window.addEventListener('hashchange', () => {
+      navigateTo(window.location.hash.replace(/^#/, '') || '/home');
+    });
+
+    document.getElementById('btn-mobile-menu').addEventListener('click', () => {
+      document.getElementById('mobile-nav-drawer').classList.toggle('hidden');
+    });
+
+    function showNotice(kicker, title, body, accent = '#ab003c') {
+      const el = document.getElementById('notice-banner');
+      el.style.borderLeftColor = accent;
+      document.getElementById('notice-kicker').textContent = kicker;
+      document.getElementById('notice-kicker').style.color = accent;
+      document.getElementById('notice-title').textContent = title;
+      document.getElementById('notice-body').textContent = body;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3800);
+    }
+
+    function pushSensorEvent(bayId, text) {
+      const now = new Date().toTimeString().slice(0, 5);
+      sensorEvents.unshift({ time: now, bay: bayId, text });
+      if (sensorEvents.length > 6) sensorEvents.pop();
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. THREE.JS ARCHITECTURAL 3-DECK PARKING MODEL
+    // -----------------------------------------------------------------------
+    let scene, camera, renderer, controls;
+    const viewportEl = document.getElementById('three-viewport');
+    const markersEl = document.getElementById('three-markers');
+    const bayObjects3D = new Map();
+    const deckGroups3D = new Map();
+    const pickableStalls = [];
+    let userCar = null;
+    let userCarRing = null;
+    let userCarTailMat = null;
+    let userCarLightbarMat = null;
+    let routeRibbon = null;
+    let routeArrows = [];
+    let liftWalkPath = null;
+    let bayFrameHighlight = null;
+
+    function createStallStencilTexture(bay) {
+      const c = document.createElement('canvas');
+      c.width = 192;
+      c.height = 384;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 192, 384);
+
+      const theme = {
+        free:  { fill: 'rgba(16, 185, 129, 0.22)', line: '#10b981', ink: '#34d399' },
+        hold:  { fill: 'rgba(245, 158, 11, 0.25)', line: '#f59e0b', ink: '#fbbf24' },
+        taken: { fill: 'rgba(225, 29, 72, 0.22)',  line: '#e11d48', ink: '#fb7185' }
+      }[bay.status];
+
+      ctx.fillStyle = theme.fill;
+      ctx.fillRect(10, 10, 172, 364);
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(12, 12, 168, 360);
+
+      ctx.fillStyle = theme.line;
+      ctx.fillRect(16, 16, 160, 14);
+
+      ctx.fillStyle = theme.ink;
+      ctx.font = '600 32px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(bay.id, 96, 322);
+
+      if (bay.type === 'EV' || bay.type === 'Accessible') {
+        ctx.font = '600 18px "Open Sans", sans-serif';
+        ctx.fillText(bay.type === 'EV' ? 'EV CHARGER' : 'ACCESSIBLE', 96, 352);
+      }
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createOverheadSignTexture(text, subtext = '') {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0b0e14';
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.fillStyle = '#ab003c';
+      ctx.fillRect(0, 0, 18, 128);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 34px "Audiowide", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(text, 38, subtext ? 62 : 76);
+
+      if (subtext) {
+        ctx.fillStyle = '#34d399';
+        ctx.font = '500 22px "IBM Plex Mono", monospace';
+        ctx.fillText(subtext, 38, 102);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createCarMesh(paintHex, isUserCar = false) {
+      const g = new THREE.Group();
+      const paintMat = new THREE.MeshStandardMaterial({
+        color: paintHex,
+        roughness: isUserCar ? 0.26 : 0.48,
+        metalness: isUserCar ? 0.36 : 0.25
+      });
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.50, 3.25), paintMat);
+      chassis.position.y = 0.44;
+      chassis.castShadow = true;
+      g.add(chassis);
+
+      const cabinMat = new THREE.MeshStandardMaterial({
+        color: isUserCar ? 0xFAFAF8 : 0x1e2430,
+        roughness: isUserCar ? 0.20 : 0.30,
+        metalness: isUserCar ? 0.14 : 0.45
+      });
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.42, 1.65), cabinMat);
+      cabin.position.set(0, 0.85, -0.1);
+      g.add(cabin);
+
+      const tireGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.20, 14);
+      tireGeo.rotateZ(Math.PI / 2);
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.85 });
+      [[-0.72, 1.02], [0.72, 1.02], [-0.72, -1.02], [0.72, -1.02]].forEach(([wx, wz]) => {
+        const tire = new THREE.Mesh(tireGeo, tireMat);
+        tire.position.set(wx, 0.28, wz);
+        g.add(tire);
+      });
+
+      if (isUserCar) {
+        // White hood, trunk & mirror accents contrasting with forest-emerald body
+        const whiteTrimMat = new THREE.MeshStandardMaterial({
+          color: 0xFAFAF8,
+          roughness: 0.25,
+          metalness: 0.12
+        });
+
+        const hoodAccent = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.025, 0.88), whiteTrimMat);
+        hoodAccent.position.set(0, 0.70, 1.08);
+        g.add(hoodAccent);
+
+        const trunkAccent = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.025, 0.56), whiteTrimMat);
+        trunkAccent.position.set(0, 0.70, -1.24);
+        g.add(trunkAccent);
+
+        [-0.84, 0.84].forEach(mx => {
+          const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.20), whiteTrimMat);
+          mirror.position.set(mx, 0.72, 0.56);
+          g.add(mirror);
+        });
+
+        // Sleek architectural roof lightbar / transponder fin
+        const housingMat = new THREE.MeshStandardMaterial({ color: 0x115E49, roughness: 0.35, metalness: 0.25 });
+        const barHousing = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.07, 0.24), housingMat);
+        barHousing.position.set(0, 1.095, -0.08);
+        g.add(barHousing);
+
+        userCarLightbarMat = new THREE.MeshBasicMaterial({ color: 0xF59E0B });
+        const barLens = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.055, 0.18), userCarLightbarMat);
+        barLens.position.set(0, 1.14, -0.08);
+        g.add(barLens);
+
+        // Warm-white LED headlights (+Z forward) with forward ground beam cone
+        const headMat = new THREE.MeshBasicMaterial({ color: 0xFFF7D6 });
+        [-0.50, 0.50].forEach(hx => {
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.07), headMat);
+          lamp.position.set(hx, 0.47, 1.63);
+          g.add(lamp);
+        });
+
+        const beamGeo = new THREE.PlaneGeometry(2.35, 3.6);
+        beamGeo.rotateX(-Math.PI / 2);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: 0xFFF7D6,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false
+        });
+        const beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.position.set(0, 0.035, 3.40);
+        g.add(beam);
+
+        // Crimson LED taillight bar (-Z rear)
+        userCarTailMat = new THREE.MeshBasicMaterial({ color: 0xEF4444 });
+        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.11, 0.07), userCarTailMat);
+        tailBar.position.set(0, 0.52, -1.63);
+        g.add(tailBar);
+
+        // Pulsing emerald ground footprint ring beneath chassis
+        const ringGeo = new THREE.RingGeometry(1.88, 2.16, 48);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x10B981,
+          transparent: true,
+          opacity: 0.88,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        userCarRing = new THREE.Mesh(ringGeo, ringMat);
+        userCarRing.position.set(0, 0.04, 0);
+        g.add(userCarRing);
+      }
+
+      return g;
+    }
+
+    function initArchitecturalScene() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090c12);
+
+      const w = viewportEl.clientWidth || 760;
+      const h = viewportEl.clientHeight || 500;
+      camera = new THREE.PerspectiveCamera(42, w / h, 0.2, 240);
+      camera.position.set(-22, 17, 25);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      viewportEl.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2.08;
+      controls.minDistance = 8;
+      controls.maxDistance = 75;
+
+      // Balanced Space-Deck Illumination
+      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.15);
+      scene.add(hemi);
+
+      const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+      sun.position.set(22, 44, 24);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 2048;
+      sun.shadow.mapSize.height = 2048;
+      sun.shadow.camera.left = -32;
+      sun.shadow.camera.right = 32;
+      sun.shadow.camera.top = 32;
+      sun.shadow.camera.bottom = -32;
+      scene.add(sun);
+
+      // Build 3 Concrete Parking Decks (P1, P2, P3)
+      LEVELS.forEach((lvl, idx) => {
+        const deckGrp = new THREE.Group();
+        deckGrp.position.y = lvl.y;
+
+        // Architectural Slate Concrete Slab
+        const slab = new THREE.Mesh(
+          new THREE.BoxGeometry(34, 0.34, 18),
+          new THREE.MeshStandardMaterial({ color: 0x283142, roughness: 0.85 })
+        );
+        slab.position.y = -0.17;
+        slab.receiveShadow = true;
+        deckGrp.add(slab);
+
+        // Dark Asphalt Drive Aisle
+        const aisle = new THREE.Mesh(
+          new THREE.PlaneGeometry(31, 4.4),
+          new THREE.MeshStandardMaterial({ color: 0x171d29, roughness: 0.9 })
+        );
+        aisle.rotation.x = -Math.PI / 2;
+        aisle.position.set(0, 0.01, 0);
+        aisle.receiveShadow = true;
+        deckGrp.add(aisle);
+
+        // Dashed Centerline Markings
+        const dashMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
+        for (let dx = -12; dx <= 12; dx += 3.2) {
+          const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.12), dashMat);
+          dash.rotation.x = -Math.PI / 2;
+          dash.position.set(dx, 0.015, 0);
+          deckGrp.add(dash);
+        }
+
+        // West Lift Lobby Core (Space Science Plum-Crimson Accent)
+        const liftLobby = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 3.2, 4.4),
+          new THREE.MeshStandardMaterial({ color: 0x3c0f38, roughness: 0.5 })
+        );
+        liftLobby.position.set(-15.5, 1.6, 0);
+        deckGrp.add(liftLobby);
+
+        // Overhead Directional Gantry Sign
+        const signBoard = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.72, 3.4),
+          new THREE.MeshBasicMaterial({
+            map: createOverheadSignTexture(`${lvl.label} · BAYS 01–16`, idx < 2 ? 'UP RAMP EAST →' : 'EV & ACCESSIBLE')
+          })
+        );
+        signBoard.position.set(-9.5, 3.3, 0);
+        deckGrp.add(signBoard);
+
+        // Structural Concrete Columns
+        const colMat = new THREE.MeshStandardMaterial({ color: 0x384358, roughness: 0.75 });
+        [-14, -4.5, 4.5, 14].forEach(cx => {
+          [-8.2, 8.2].forEach(cz => {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.52, 3.8, 0.52), colMat);
+            col.position.set(cx, 1.9, cz);
+            deckGrp.add(col);
+          });
+        });
+
+        // Inter-Floor East Ramp (P1 -> P2 -> P3)
+        if (idx < 2) {
+          const rampLen = Math.hypot(11.6, 5.4);
+          const rampAngle = Math.atan2(5.4, 11.6);
+          const ramp = new THREE.Mesh(
+            new THREE.BoxGeometry(3.2, 0.24, rampLen),
+            new THREE.MeshStandardMaterial({ color: 0x1f2737, roughness: 0.88 })
+          );
+          ramp.position.set(15.2, 2.7, 0);
+          ramp.rotation.x = -rampAngle;
+          deckGrp.add(ramp);
+        }
+
+        scene.add(deckGrp);
+        deckGroups3D.set(lvl.id, deckGrp);
+      });
+
+      // Build All 48 Stalls, Wheel Stops, Overhead Sensor Units & Parked Cars
+      const mutedFleetColors = [0x475569, 0x64748b, 0x334155, 0x94a3b8, 0x52525b];
+      BAYS.forEach((bay, idx) => {
+        const parentDeck = deckGroups3D.get(bay.floor);
+        const stallGrp = new THREE.Group();
+        stallGrp.position.set(bay.x, 0, bay.z);
+        stallGrp.rotation.y = bay.rotY;
+
+        const stencil = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.5, 4.4),
+          new THREE.MeshBasicMaterial({ map: createStallStencilTexture(bay), transparent: true, depthWrite: false })
+        );
+        stencil.rotation.x = -Math.PI / 2;
+        stencil.position.y = 0.025;
+        stencil.userData = { bayId: bay.id };
+        stallGrp.add(stencil);
+        pickableStalls.push(stencil);
+
+        // Rubber Wheel Stop Curb
+        const curb = new THREE.Mesh(
+          new THREE.BoxGeometry(1.6, 0.14, 0.22),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 })
+        );
+        curb.position.set(0, 0.07, -1.75);
+        stallGrp.add(curb);
+
+        // Overhead Bay Sensor Indicator
+        const sensorHex = bay.status === 'free' ? 0x10b981 : (bay.status === 'hold' ? 0xf59e0b : 0xe11d48);
+        const sensorMat = new THREE.MeshBasicMaterial({ color: sensorHex });
+        const sensorHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.14, 12), sensorMat);
+        sensorHousing.position.set(0, 2.9, -0.9);
+        stallGrp.add(sensorHousing);
+
+        // EV Charger Unit on Floor P3
+        if (bay.type === 'EV') {
+          const post = new THREE.Mesh(
+            new THREE.BoxGeometry(0.30, 1.30, 0.24),
+            new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.45 })
+          );
+          post.position.set(0, 0.65, -2.15);
+          stallGrp.add(post);
+        }
+
+        let parkedCar = null;
+        if (bay.status === 'taken') {
+          parkedCar = createCarMesh(mutedFleetColors[idx % mutedFleetColors.length]);
+          parkedCar.rotation.y = Math.PI;
+          parkedCar.position.z = -0.15;
+          stallGrp.add(parkedCar);
+        }
+
+        parentDeck.add(stallGrp);
+
+        // Projected Stencil Tag
+        const marker = document.createElement('button');
+        marker.type = 'button';
+        marker.className = 'map-marker';
+        const dotColor = bay.status === 'free' ? '#10b981' : (bay.status === 'hold' ? '#f59e0b' : '#e11d48');
+        marker.innerHTML = `<span style="width:6px;height:6px;border-radius:99px;background:${dotColor}"></span><span>${bay.id}</span>`;
+        marker.addEventListener('click', () => {
+          if (bay.status === 'free') {
+            startZeroTapGuidance(bay.id, false);
+          }
+        });
+        markersEl.appendChild(marker);
+
+        bayObjects3D.set(bay.id, { bay, stencil, sensorMat, marker, parkedCar, stallGrp });
+      });
+
+      // Architectural Bay Target Outline Frame
+      const frameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(2.65, 0.12, 4.55));
+      bayFrameHighlight = new THREE.LineSegments(
+        frameGeo,
+        new THREE.LineBasicMaterial({ color: 0x10b981 })
+      );
+      scene.add(bayFrameHighlight);
+
+      // Driver's Vehicle (Highlighted Forest Emerald & White Livery)
+      userCar = createCarMesh(0x115E49, true);
+      userCar.position.set(-13.5, 0, 0);
+      userCar.rotation.y = Math.PI / 2;
+      scene.add(userCar);
+
+      // Click-to-Select Open Bay directly in 3D
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downPt = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', e => {
+        downPt = { x: e.clientX, y: e.clientY };
+        if (store.isParked) {
+          store.userOrbitingParked = true;
+        }
+      });
+
+      renderer.domElement.addEventListener('wheel', () => {
+        if (store.isParked) {
+          store.userOrbitingParked = true;
+        }
+      }, { passive: true });
+
+      renderer.domElement.addEventListener('pointerup', e => {
+        if (Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 5) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects(pickableStalls);
+        if (hits.length > 0) {
+          const id = hits[0].object.userData.bayId;
+          const b = BAYS.find(x => x.id === id);
+          if (b && b.status === 'free') {
+            startZeroTapGuidance(id, false);
+          }
+        }
+      });
+    }
+
+    function resizeViewport() {
+      if (!renderer || !camera) return;
+      const w = viewportEl.clientWidth || 760;
+      const h = viewportEl.clientHeight || 500;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    window.addEventListener('resize', () => {
+      if (store.route === '/my-parking') resizeViewport();
+    });
+
+    function clearGuidanceGeometry() {
+      if (routeRibbon) {
+        scene.remove(routeRibbon);
+        routeRibbon.geometry.dispose();
+        routeRibbon = null;
+      }
+      routeArrows.forEach(a => scene.remove(a));
+      routeArrows = [];
+      if (liftWalkPath) {
+        scene.remove(liftWalkPath);
+        liftWalkPath.geometry.dispose();
+        liftWalkPath = null;
+      }
+    }
+
+    function computeDeckRoute(targetBay, fromEntrance = true) {
+      const pts = [];
+      if (fromEntrance || !userCar) {
+        pts.push(new THREE.Vector3(-13.5, 0.05, 0));
+      } else {
+        const p = userCar.position.clone();
+        pts.push(new THREE.Vector3(p.x, p.y + 0.05, p.z));
+        if (Math.abs(p.z) > 1.4) {
+          pts.push(new THREE.Vector3(p.x, p.y + 0.05, 0));
+        }
+      }
+
+      const startY = pts[pts.length - 1].y - 0.05;
+      const targetY = targetBay.y;
+
+      if (Math.abs(startY - targetY) > 0.5) {
+        const startLvl = Math.round(startY / 5.4);
+        const endLvl = Math.round(targetY / 5.4);
+        const dir = endLvl > startLvl ? 1 : -1;
+
+        for (let f = startLvl; f !== endLvl; f += dir) {
+          const yA = f * 5.4 + 0.05;
+          const yB = (f + dir) * 5.4 + 0.05;
+          pts.push(new THREE.Vector3(13.2, yA, 0));
+          pts.push(new THREE.Vector3(15.2, yA, -5.4));
+          pts.push(new THREE.Vector3(15.2, yB, 5.4));
+          pts.push(new THREE.Vector3(13.2, yB, 0));
+        }
+      }
+
+      pts.push(new THREE.Vector3(targetBay.x, targetY + 0.05, 0));
+      pts.push(new THREE.Vector3(targetBay.x, targetY + 0.05, targetBay.z));
+
+      const clean = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i].distanceTo(clean[clean.length - 1]) > 0.2) clean.push(pts[i]);
+      }
+      return clean;
+    }
+
+    function drawPaintedAisleRibbon(points) {
+      clearGuidanceGeometry();
+      if (!scene || points.length < 2) return;
+
+      const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.02);
+      const ribbonGeo = new THREE.TubeGeometry(curve, 96, 0.16, 4, false);
+      ribbonGeo.scale(1, 0.15, 1);
+      const ribbonMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+      routeRibbon = new THREE.Mesh(ribbonGeo, ribbonMat);
+      scene.add(routeRibbon);
+
+      const chevGeo = new THREE.ConeGeometry(0.24, 0.45, 3);
+      chevGeo.rotateX(Math.PI / 2);
+      chevGeo.scale(1, 0.2, 1);
+      const chevMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      for (let i = 0; i < 7; i++) {
+        const chev = new THREE.Mesh(chevGeo, chevMat);
+        chev.userData = { curve, t: i / 7 };
+        scene.add(chev);
+        routeArrows.push(chev);
+      }
+    }
+
+    function drawLiftWalkway(bay) {
+      if (!scene) return;
+      const pts = [
+        new THREE.Vector3(bay.x, bay.y + 0.08, bay.z),
+        new THREE.Vector3(bay.x, bay.y + 0.08, 0),
+        new THREE.Vector3(-14.0, bay.y + 0.08, 0)
+      ];
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      liftWalkPath = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x34d399 }));
+      scene.add(liftWalkPath);
+    }
+
+    function syncDeckButtonStyles(mode) {
+      document.querySelectorAll('.btn-deck').forEach(b => {
+        b.className = b.dataset.deck === mode
+          ? 'btn-deck px-2.5 py-1 bg-[#ab003c] text-white font-audiowide text-[10px] uppercase cursor-pointer'
+          : 'btn-deck px-2.5 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer';
+      });
+    }
+
+    function updateDynamicDeckVisibility() {
+      if (!userCar || deckGroups3D.size === 0) return;
+
+      const pill = document.getElementById('deck-isolation-pill');
+
+      if (store.deckVisibility !== 'AUTO') {
+        deckGroups3D.forEach((grp, id) => {
+          grp.visible = (store.deckVisibility === 'ALL' || store.deckVisibility === id);
+        });
+        if (pill) {
+          pill.textContent = store.deckVisibility === 'ALL'
+            ? 'All Floors (P1–P3)'
+            : `Manual Deck: ${store.deckVisibility}`;
+        }
+        return;
+      }
+
+      const y = userCar.position.y;
+      const inMotion = !store.isParked && store.simRate > 0;
+      const nearestIdx = Math.max(0, Math.min(2, Math.round(y / 5.4)));
+      const levelY = LEVELS[nearestIdx].y;
+      const onRamp = Math.abs(y - levelY) >= 0.45;
+
+      // Once parked, automatically restore all floors in Auto mode
+      if (store.isParked) {
+        deckGroups3D.forEach(grp => {
+          grp.visible = true;
+        });
+        if (pill) {
+          pill.textContent = `Parked on ${LEVELS[nearestIdx].id} · All decks visible`;
+        }
+        return;
+      }
+
+      const visibleFloors = new Set();
+      if (inMotion && onRamp) {
+        const lowerIdx = Math.max(0, Math.min(2, Math.floor(y / 5.4)));
+        const upperIdx = Math.max(0, Math.min(2, Math.ceil(y / 5.4)));
+        visibleFloors.add(LEVELS[lowerIdx].id);
+        visibleFloors.add(LEVELS[upperIdx].id);
+        if (pill) {
+          pill.textContent = `East Ramp · ${LEVELS[lowerIdx].id} → ${LEVELS[upperIdx].id}`;
+        }
+      } else {
+        const activeFloorId = LEVELS[nearestIdx].id;
+        visibleFloors.add(activeFloorId);
+        if (pill) {
+          pill.textContent = inMotion
+            ? `Active Floor: ${activeFloorId} (Other floors hidden)`
+            : `Floor ${activeFloorId} · Paused`;
+        }
+      }
+
+      deckGroups3D.forEach((grp, id) => {
+        grp.visible = visibleFloors.has(id);
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. ZERO-TAP WORKFLOW: HOLD -> AUTO-GUIDE -> SENSOR CHECK-IN -> EXIT
+    // -----------------------------------------------------------------------
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const hrs = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      if (hrs > 0) {
+        return `${hrs}h ${String(mins).padStart(2, '0')}m`;
+      }
+      return `${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+    }
+
+    function updateBayState(bayId, status, details = {}) {
+      const bay = BAYS.find(b => b.id === bayId);
+      if (!bay) return;
+      bay.status = status;
+
+      if (status === 'free') {
+        bay.plate = null;
+        bay.driver = null;
+        bay.role = null;
+        bay.time = null;
+      } else {
+        bay.plate = details.plate || bay.plate || store.driverPlate;
+        bay.driver = details.driver || bay.driver || store.driverName;
+        bay.role = details.role || bay.role || store.driverRole;
+        bay.time = details.time || bay.time || new Date().toTimeString().slice(0, 5);
+      }
+
+      const obj3D = bayObjects3D.get(bayId);
+      if (obj3D) {
+        const hex = status === 'free' ? 0x10b981 : (status === 'hold' ? 0xf59e0b : 0xe11d48);
+        const css = status === 'free' ? '#10b981' : (status === 'hold' ? '#f59e0b' : '#e11d48');
+        obj3D.sensorMat.color.setHex(hex);
+        if (obj3D.stencil.material.map) obj3D.stencil.material.map.dispose();
+        obj3D.stencil.material.map = createStallStencilTexture(bay);
+        obj3D.stencil.material.needsUpdate = true;
+        obj3D.marker.innerHTML = `<span style="width:6px;height:6px;border-radius:99px;background:${css}"></span><span>${bay.id}</span>`;
+
+        if (obj3D.parkedCar && status === 'free') {
+          obj3D.stallGrp.remove(obj3D.parkedCar);
+          obj3D.parkedCar = null;
+        }
+      }
+
+      refreshAllInterfaces();
+    }
+
+    function startZeroTapGuidance(bayId, spawnAtGate = true) {
+      const bay = BAYS.find(b => b.id === bayId);
+      if (!bay || bay.status !== 'free') return;
+
+      const wasParked = store.isParked;
+
+      if (store.activeBayId && store.activeBayId !== bayId) {
+        const prior = BAYS.find(b => b.id === store.activeBayId);
+        if (prior && prior.plate === store.driverPlate) {
+          updateBayState(prior.id, 'free');
+          if (wasParked) {
+            pushSensorEvent(prior.id, `Vacated for relocation · ${store.driverPlate}`);
+          }
+        }
+      }
+
+      store.selectedBayId = bayId;
+      store.activeBayId = bayId;
+      store.isParked = false;
+      store.parkedAtMs = null;
+      store.parkedAtStr = null;
+      store.isLeaving = false;
+      store.userOrbitingParked = false;
+
+      updateBayState(bayId, 'hold', {
+        plate: store.driverPlate,
+        driver: store.driverName,
+        role: store.driverRole
+      });
+      pushSensorEvent(bayId, `Hold placed · ${store.driverPlate}`);
+
+      if (bayFrameHighlight) {
+        bayFrameHighlight.position.set(bay.x, bay.y + 0.06, bay.z);
+        bayFrameHighlight.rotation.y = bay.rotY;
+      }
+
+      if (spawnAtGate && userCar) {
+        userCar.position.set(-13.5, 0, 0);
+        userCar.rotation.set(0, Math.PI / 2, 0);
+      }
+
+      store.pathPoints = computeDeckRoute(bay, spawnAtGate);
+      store.segIndex = 0;
+      store.segProgress = 0;
+
+      let dist = 0;
+      for (let i = 0; i < store.pathPoints.length - 1; i++) {
+        dist += store.pathPoints[i].distanceTo(store.pathPoints[i + 1]);
+      }
+      store.routeLength = Math.max(dist, 0.5);
+
+      store.deckVisibility = 'AUTO';
+      syncDeckButtonStyles('AUTO');
+      updateDynamicDeckVisibility();
+      drawPaintedAisleRibbon(store.pathPoints);
+
+      const badge = document.getElementById('guidance-badge');
+      badge.textContent = 'On hold · Guiding';
+      badge.className = 'px-2 py-0.5 text-[11px] font-semibold bg-[#f59e0b]/20 border border-[#f59e0b] text-[#fbbf24]';
+      document.getElementById('guidance-meta').textContent = `${store.driverPlate} · ${store.driverName} · Floor ${bay.floor}`;
+      document.getElementById('guidance-metric-label').textContent = 'Distance to bay';
+      document.getElementById('btn-find-car').classList.add('hidden');
+      document.getElementById('guidance-headline').textContent =
+        bay.floor === 'P1'
+          ? `Drive straight along Floor P1 aisle to Bay ${bay.id}`
+          : `Take East ramp up to Floor ${bay.floor}, then turn into Bay ${bay.id}`;
+    }
+
+    function completeSensorArrival(bay) {
+      if (store.isParked) return;
+      store.isParked = true;
+      store.parkedAtMs = Date.now();
+      store.parkedAtStr = new Date().toTimeString().slice(0, 5);
+      store.userOrbitingParked = false;
+
+      if (userCar) {
+        userCar.position.set(bay.x, bay.y, bay.z);
+        userCar.rotation.y = bay.rotY + Math.PI;
+      }
+
+      updateBayState(bay.id, 'taken', {
+        plate: store.driverPlate,
+        driver: store.driverName,
+        role: store.driverRole,
+        time: store.parkedAtStr
+      });
+      pushSensorEvent(bay.id, `Vehicle parked · ${store.driverPlate}`);
+
+      clearGuidanceGeometry();
+      drawLiftWalkway(bay);
+      updateDynamicDeckVisibility();
+
+      const badge = document.getElementById('guidance-badge');
+      badge.textContent = 'Parked · Sensor verified';
+      badge.className = 'px-2 py-0.5 text-[11px] font-semibold bg-[#e11d48]/20 border border-[#e11d48] text-[#fb7185]';
+      document.getElementById('guidance-headline').textContent = `Parked in Bay ${bay.id} — Walk along aisle to Floor ${bay.floor} Lifts`;
+      document.getElementById('guidance-metric-label').textContent = 'Session duration';
+      document.getElementById('guidance-dist').textContent = '00m 00s';
+      document.getElementById('guidance-bar').style.width = '100%';
+      document.getElementById('btn-find-car').classList.remove('hidden');
+
+      showNotice(
+        'Overhead sensor',
+        `Parked in Bay ${bay.id}`,
+        `${store.driverPlate} checked in automatically. All pages remain unlocked.`,
+        '#10b981'
+      );
+    }
+
+    function initiateDeparture() {
+      const bay = BAYS.find(b => b.id === store.activeBayId);
+      if (!bay) return;
+
+      store.isParked = false;
+      store.parkedAtMs = null;
+      store.parkedAtStr = null;
+      store.isLeaving = true;
+      store.userOrbitingParked = false;
+      updateBayState(bay.id, 'free');
+      pushSensorEvent(bay.id, 'Bay released · Vehicle exited');
+
+      const badge = document.getElementById('guidance-badge');
+      badge.textContent = 'Leaving · Bay freed';
+      badge.className = 'px-2 py-0.5 text-[11px] font-semibold bg-[#10b981]/20 border border-[#10b981] text-[#34d399]';
+      document.getElementById('guidance-headline').textContent = `Bay ${bay.id} is now free — Following exit lane to gate`;
+      document.getElementById('guidance-metric-label').textContent = 'Distance to exit';
+      document.getElementById('btn-find-car').classList.add('hidden');
+
+      const exitPts = [
+        new THREE.Vector3(bay.x, bay.y + 0.05, bay.z),
+        new THREE.Vector3(bay.x, bay.y + 0.05, 0)
+      ];
+      const lvlIdx = Math.round(bay.y / 5.4);
+      for (let f = lvlIdx; f > 0; f--) {
+        exitPts.push(new THREE.Vector3(13.2, f * 5.4 + 0.05, 0));
+        exitPts.push(new THREE.Vector3(15.2, f * 5.4 + 0.05, 5.4));
+        exitPts.push(new THREE.Vector3(15.2, (f - 1) * 5.4 + 0.05, -5.4));
+        exitPts.push(new THREE.Vector3(13.2, (f - 1) * 5.4 + 0.05, 0));
+      }
+      exitPts.push(new THREE.Vector3(-13.5, 0.05, 0));
+
+      store.pathPoints = exitPts;
+      store.segIndex = 0;
+      store.segProgress = 0;
+      store.deckVisibility = 'AUTO';
+      syncDeckButtonStyles('AUTO');
+      updateDynamicDeckVisibility();
+      drawPaintedAisleRibbon(store.pathPoints);
+
+      showNotice('Bay freed', `Bay ${bay.id} is available again`, 'Live board and Operations desk updated.', '#10b981');
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. SYNCHRONIZED UI RENDERING ACROSS ALL 5 PAGES
+    // -----------------------------------------------------------------------
+    function buildBayCell(bay, handleSelect) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const sel = bay.id === store.selectedBayId ? 'is-selected' : '';
+      btn.className = `bay-cell state-${bay.status} ${sel}`;
+
+      let iconHtml = '';
+      if (bay.type === 'EV') iconHtml = SVG_EV;
+      else if (bay.type === 'Accessible') iconHtml = SVG_ACC;
+
+      btn.innerHTML = `<span>${bay.id}</span>${iconHtml}`;
+      btn.addEventListener('click', () => handleSelect(bay));
+      return btn;
+    }
+
+    function renderSchematicFloors(hostEl, useFilters = false) {
+      hostEl.innerHTML = '';
+      LEVELS.forEach(lvl => {
+        if (useFilters && store.floorFilter !== 'ALL' && store.floorFilter !== lvl.id) return;
+
+        const deckBays = BAYS.filter(b => b.floor === lvl.id);
+        const freeCount = deckBays.filter(b => b.status === 'free').length;
+
+        const northRow = deckBays.slice(0, 8);
+        const southRow = deckBays.slice(8, 16);
+
+        const block = document.createElement('div');
+        block.className = 'space-y-2';
+        block.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <div>
+              <strong class="font-audiowide text-xs text-white uppercase">${lvl.label}</strong>
+              <span class="text-[#a3a8b5] ml-2">${lvl.note}</span>
+            </div>
+            <span class="mono text-[#34d399] font-semibold">${freeCount} free</span>
+          </div>
+        `;
+
+        const rowTop = document.createElement('div');
+        rowTop.className = 'grid grid-cols-4 sm:grid-cols-8 gap-1.5';
+        northRow.forEach(b => {
+          const cell = buildBayCell(b, picked => {
+            if (picked.status === 'free') {
+              store.selectedBayId = picked.id;
+              refreshAllInterfaces();
+            }
+          });
+          if (useFilters && store.catFilter !== 'ALL' && b.type !== store.catFilter) {
+            cell.style.opacity = '0.25';
+          }
+          rowTop.appendChild(cell);
+        });
+
+        const lane = document.createElement('div');
+        lane.className = 'py-1.5 border-y border-dashed border-[#262f42] text-center text-[11px] text-[#a3a8b5]';
+        lane.innerHTML = `<strong class="text-white font-semibold uppercase">Entrance</strong> <span class="text-[#ab003c] mx-1">→</span> drive along the aisle`;
+
+        const rowBot = document.createElement('div');
+        rowBot.className = 'grid grid-cols-4 sm:grid-cols-8 gap-1.5';
+        southRow.forEach(b => {
+          const cell = buildBayCell(b, picked => {
+            if (picked.status === 'free') {
+              store.selectedBayId = picked.id;
+              refreshAllInterfaces();
+            }
+          });
+          if (useFilters && store.catFilter !== 'ALL' && b.type !== store.catFilter) {
+            cell.style.opacity = '0.25';
+          }
+          rowBot.appendChild(cell);
+        });
+
+        block.appendChild(rowTop);
+        block.appendChild(lane);
+        block.appendChild(rowBot);
+        hostEl.appendChild(block);
+      });
+    }
+
+    function refreshAllInterfaces() {
+      const freeList = BAYS.filter(b => b.status === 'free');
+      const holdList = BAYS.filter(b => b.status === 'hold');
+      const takenList = BAYS.filter(b => b.status === 'taken');
+
+      const p1Free = BAYS.filter(b => b.floor === 'P1' && b.status === 'free').length;
+      const p2Free = BAYS.filter(b => b.floor === 'P2' && b.status === 'free').length;
+      const p3Free = BAYS.filter(b => b.floor === 'P3' && b.status === 'free').length;
+
+      // 1. Home Page
+      document.getElementById('home-total-free').textContent = `${freeList.length} FREE`;
+      document.getElementById('home-p1-count').textContent = `${p1Free} FREE`;
+      document.getElementById('home-p2-count').textContent = `${p2Free} FREE`;
+      document.getElementById('home-p3-count').textContent = `${p3Free} FREE`;
+
+      // 2. Reserve Page
+      document.getElementById('reserve-free-count').textContent = `${freeList.length} free`;
+      renderSchematicFloors(document.getElementById('reserve-grid-host'), true);
+
+      const selBay = BAYS.find(b => b.id === store.selectedBayId) || freeList[0] || BAYS[0];
+      if (selBay) {
+        store.selectedBayId = selBay.id;
+        document.getElementById('hold-bay-heading').textContent = `Bay ${selBay.id}`;
+        document.getElementById('hold-bay-sub').textContent = `${selBay.floor} · ${selBay.type} bay`;
+      }
+
+      // 3. My Parking Page
+      const activeBay = BAYS.find(b => b.id === store.activeBayId) || BAYS[5];
+      const lvlObj = LEVELS.find(l => l.id === activeBay.floor);
+      document.getElementById('pass-title').textContent = `Bay ${activeBay.id}`;
+      if (document.getElementById('pass-note-bay')) {
+        document.getElementById('pass-note-bay').textContent = `Bay ${activeBay.id}`;
+      }
+      document.getElementById('pass-deck').textContent = `${lvlObj.label} · ${lvlObj.note.split('·')[0].trim()}`;
+      document.getElementById('pass-cat').textContent = activeBay.type;
+      document.getElementById('pass-reg').textContent = store.driverPlate;
+      document.getElementById('pass-free-total').textContent = `${freeList.length} free`;
+
+      const pPill = document.getElementById('pass-pill');
+      const sessionLbl = document.getElementById('pass-session-label');
+      const sessionVal = document.getElementById('pass-session-val');
+      const parkedUtilBox = document.getElementById('parked-utility-box');
+      const switchHeading = document.getElementById('pass-switch-heading');
+      const passFooter = document.getElementById('pass-footer-note');
+
+      if (activeBay.status === 'taken') {
+        pPill.textContent = 'Parked';
+        pPill.className = 'px-2.5 py-1 text-xs font-semibold bg-[#e11d48]/20 border border-[#e11d48] text-[#fb7185]';
+        sessionLbl.textContent = 'Parked duration';
+        sessionVal.textContent = store.parkedAtMs ? formatDuration(Date.now() - store.parkedAtMs) : '00m 00s';
+        parkedUtilBox.classList.remove('hidden');
+        document.getElementById('pass-checked-in-at').textContent = `In at ${store.parkedAtStr || activeBay.time || '21:55'}`;
+        switchHeading.textContent = 'Relocate vehicle to open bay';
+        passFooter.innerHTML = `Your vehicle is parked in <strong class="text-white font-semibold">Bay ${activeBay.id}</strong>. All navigation links remain open, or tap <span class="text-[#34d399] font-semibold">Leave bay</span> when ready to exit.`;
+      } else if (activeBay.status === 'hold') {
+        pPill.textContent = 'On hold';
+        pPill.className = 'px-2.5 py-1 text-xs font-semibold bg-[#f59e0b]/20 border border-[#f59e0b] text-[#fbbf24]';
+        sessionLbl.textContent = 'Check-in';
+        sessionVal.textContent = 'Overhead sensor';
+        parkedUtilBox.classList.add('hidden');
+        switchHeading.textContent = 'Switch to another open bay';
+        passFooter.innerHTML = `When your vehicle pulls into <strong id="pass-note-bay" class="text-white font-semibold">Bay ${activeBay.id}</strong>, the bay sensor automatically marks your pass as <span class="text-[#fb7185] font-semibold">Parked</span>.`;
+      } else {
+        pPill.textContent = 'Free';
+        pPill.className = 'px-2.5 py-1 text-xs font-semibold bg-[#10b981]/20 border border-[#10b981] text-[#34d399]';
+        sessionLbl.textContent = 'Check-in';
+        sessionVal.textContent = 'Overhead sensor';
+        parkedUtilBox.classList.add('hidden');
+        switchHeading.textContent = 'Select an open bay';
+      }
+
+      const switchHost = document.getElementById('pass-switch-grid');
+      switchHost.innerHTML = '';
+      freeList.forEach(b => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'py-1.5 bg-[#10b981]/15 border border-[#10b981] hover:bg-[#10b981]/30 text-[#34d399] mono text-[11px] font-semibold cursor-pointer';
+        btn.textContent = b.id;
+        btn.addEventListener('click', () => startZeroTapGuidance(b.id, false));
+        switchHost.appendChild(btn);
+      });
+
+      // 4. Live Board Page
+      document.getElementById('lb-p1-num').textContent = p1Free;
+      document.getElementById('lb-p2-num').textContent = p2Free;
+      document.getElementById('lb-p3-num').textContent = p3Free;
+      const evFree = BAYS.filter(b => b.type === 'EV' && b.status === 'free').length;
+      const accFree = BAYS.filter(b => b.type === 'Accessible' && b.status === 'free').length;
+      document.getElementById('lb-ev-summary').textContent = `${evFree} of 8 free`;
+      document.getElementById('lb-acc-summary').textContent = `${accFree} of 4 free`;
+
+      ['P1', 'P2', 'P3'].forEach(fid => {
+        const strip = document.getElementById(`lb-${fid.toLowerCase()}-strip`);
+        strip.innerHTML = '';
+        BAYS.filter(b => b.floor === fid).forEach(b => {
+          const cell = document.createElement('div');
+          cell.className = 'h-2.5';
+          cell.style.backgroundColor = b.status === 'free' ? '#10b981' : (b.status === 'hold' ? '#f59e0b' : '#e11d48');
+          strip.appendChild(cell);
+        });
+      });
+
+      const feedList = document.getElementById('lb-event-feed');
+      feedList.innerHTML = '';
+      sensorEvents.forEach(ev => {
+        const li = document.createElement('li');
+        li.className = 'py-2.5 flex items-center justify-between gap-2';
+        li.innerHTML = `
+          <div>
+            <span class="mono font-semibold text-white">${ev.bay}</span>
+            <span class="text-[#a3a8b5] ml-2">${ev.text}</span>
+          </div>
+          <span class="mono text-[11px] text-[#6f7787]">${ev.time}</span>
+        `;
+        feedList.appendChild(li);
+      });
+
+      // 5. Operations Desk Page
+      document.getElementById('ops-avail').textContent = freeList.length;
+      document.getElementById('ops-hold').textContent = holdList.length;
+      document.getElementById('ops-occ').textContent = takenList.length;
+      const occPct = Math.round(((holdList.length + takenList.length) / 48) * 100);
+      document.getElementById('ops-pct').textContent = `${occPct}%`;
+
+      const queueItems = [...holdList, ...takenList];
+      document.getElementById('ops-list-count').textContent = queueItems.length;
+
+      const queueHost = document.getElementById('ops-queue-list');
+      queueHost.innerHTML = '';
+      queueItems.forEach(item => {
+        const onHold = item.status === 'hold';
+        const row = document.createElement('div');
+        row.className = 'py-3 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs font-medium text-white truncate">
+              <span class="mono font-semibold">${item.plate}</span>
+              <span class="text-[#a3a8b5] ml-1">${item.driver || 'Driver'}</span>
+            </div>
+            <div class="text-[11px] text-[#6f7787] mt-0.5">
+              Bay ${item.id} · ${item.role || 'Public'} · ${item.time || '21:55'}
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="px-2 py-0.5 text-[10px] font-semibold ${onHold ? 'bg-[#f59e0b]/20 text-[#fbbf24]' : 'bg-[#10b981]/20 text-[#34d399]'}">
+              ${onHold ? 'On hold' : 'Parked'}
+            </span>
+            <button type="button" class="btn-ops-row px-2.5 py-1 text-[10px] font-audiowide uppercase cursor-pointer ${onHold ? 'bg-[#ab003c] text-white hover:bg-[#c90047]' : 'bg-[#0b0e14] border border-[#35415a] text-white hover:border-[#ab003c]'}">
+              ${onHold ? 'Mark parked' : 'Release bay'}
+            </button>
+          </div>
+        `;
+        row.querySelector('.btn-ops-row').addEventListener('click', () => {
+          if (onHold) {
+            updateBayState(item.id, 'taken');
+            pushSensorEvent(item.id, `Marked parked · ${item.plate}`);
+            if (item.id === store.activeBayId) completeSensorArrival(item);
+            showNotice('Checked in', `Bay ${item.id} marked parked`, `${item.plate} updated on Operations desk.`, '#10b981');
+          } else {
+            updateBayState(item.id, 'free');
+            pushSensorEvent(item.id, 'Bay released · Operations');
+            if (item.id === store.activeBayId) initiateDeparture();
+            else showNotice('Bay released', `Bay ${item.id} is now free`, 'Returned to available inventory.', '#10b981');
+          }
+        });
+        queueHost.appendChild(row);
+      });
+
+      renderSchematicFloors(document.getElementById('ops-grid-host'), false);
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. EVENT BINDINGS & 3D RENDER LOOP
+    // -----------------------------------------------------------------------
+    document.getElementById('btn-quick-spot').addEventListener('click', () => {
+      const best = BAYS.find(b => b.status === 'free');
+      if (best) {
+        if (store.isParked) {
+          store.selectedBayId = best.id;
+          refreshAllInterfaces();
+          navigateTo('/reserve');
+          showNotice('Open bay found', `Bay ${best.id} selected`, `Your car stays parked in Bay ${store.activeBayId}. Hold ${best.id} below if needed.`);
+        } else {
+          startZeroTapGuidance(best.id, true);
+          navigateTo('/my-parking');
+        }
+      }
+    });
+
+    document.getElementById('home-assign-btn').addEventListener('click', () => {
+      const pref = document.getElementById('home-pref-select').value;
+      let match = null;
+      if (pref === 'P1') match = BAYS.find(b => b.floor === 'P1' && b.status === 'free');
+      else if (pref === 'EV') match = BAYS.find(b => b.type === 'EV' && b.status === 'free');
+      else if (pref === 'Accessible') match = BAYS.find(b => b.type === 'Accessible' && b.status === 'free');
+      if (!match) match = BAYS.find(b => b.status === 'free');
+      if (match) {
+        if (store.isParked) {
+          store.selectedBayId = match.id;
+          refreshAllInterfaces();
+          navigateTo('/reserve');
+          showNotice('Bay ready to hold', `Bay ${match.id} selected`, `Your car remains parked in Bay ${store.activeBayId}.`);
+        } else {
+          startZeroTapGuidance(match.id, true);
+          navigateTo('/my-parking');
+        }
+      }
+    });
+
+    document.querySelectorAll('.flt-floor').forEach(btn => {
+      btn.addEventListener('click', () => {
+        store.floorFilter = btn.dataset.floor;
+        document.querySelectorAll('.flt-floor').forEach(b => {
+          b.className = b === btn
+            ? 'flt-floor px-3 py-1.5 bg-[#ab003c] text-white font-audiowide text-[10px] uppercase cursor-pointer'
+            : 'flt-floor px-3 py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer';
+        });
+        refreshAllInterfaces();
+      });
+    });
+
+    document.querySelectorAll('.flt-cat').forEach(btn => {
+      btn.addEventListener('click', () => {
+        store.catFilter = btn.dataset.cat;
+        document.querySelectorAll('.flt-cat').forEach(b => {
+          b.className = b === btn
+            ? 'flt-cat px-3 py-1.5 bg-[#ab003c] text-white font-audiowide text-[10px] uppercase cursor-pointer'
+            : 'flt-cat px-3 py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer';
+        });
+        refreshAllInterfaces();
+      });
+    });
+
+    document.querySelectorAll('.btn-role').forEach(btn => {
+      btn.addEventListener('click', () => {
+        store.driverRole = btn.dataset.role;
+        document.querySelectorAll('.btn-role').forEach(b => {
+          b.className = b === btn
+            ? 'btn-role py-1.5 bg-[#ab003c] text-white font-audiowide text-[10px] uppercase cursor-pointer'
+            : 'btn-role py-1.5 text-[#a3a8b5] hover:text-white font-audiowide text-[10px] uppercase cursor-pointer';
+        });
+      });
+    });
+
+    document.getElementById('btn-cycle-bay').addEventListener('click', () => {
+      const open = BAYS.filter(b => b.status === 'free');
+      if (!open.length) return;
+      const idx = open.findIndex(b => b.id === store.selectedBayId);
+      store.selectedBayId = open[(idx + 1) % open.length].id;
+      refreshAllInterfaces();
+    });
+
+    document.getElementById('form-hold-bay').addEventListener('submit', e => {
+      e.preventDefault();
+      const enteredName = document.getElementById('inp-driver-name').value.trim() || 'Priya Sharma';
+      const enteredPlate = (document.getElementById('inp-plate').value.trim() || 'KA 05 AB 1234').toUpperCase();
+
+      if (store.isParked && enteredPlate !== store.driverPlate) {
+        const targetBay = BAYS.find(b => b.id === store.selectedBayId);
+        if (targetBay && targetBay.status === 'free') {
+          updateBayState(targetBay.id, 'hold', {
+            plate: enteredPlate,
+            driver: enteredName,
+            role: store.driverRole
+          });
+          pushSensorEvent(targetBay.id, `Additional hold · ${enteredPlate}`);
+          const nextFree = BAYS.find(b => b.status === 'free');
+          if (nextFree) store.selectedBayId = nextFree.id;
+          refreshAllInterfaces();
+          showNotice(
+            'Additional bay held',
+            `Bay ${targetBay.id} reserved for ${enteredPlate}`,
+            `Your primary car stays parked in Bay ${store.activeBayId}.`
+          );
+          return;
+        }
+      }
+
+      store.driverName = enteredName;
+      store.driverPlate = enteredPlate;
+      startZeroTapGuidance(store.selectedBayId, !store.isParked);
+      navigateTo('/my-parking');
+    });
+
+    document.getElementById('btn-find-car').addEventListener('click', () => {
+      store.cameraPreset = 'follow';
+      store.userOrbitingParked = false;
+      document.querySelectorAll('.btn-view').forEach(b => {
+        b.className = b.dataset.view === 'follow'
+          ? 'btn-view px-2.5 py-1 bg-[#3c0f38] border border-[#721f6b] text-white font-audiowide text-[10px] uppercase cursor-pointer'
+          : 'btn-view px-2.5 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer';
+      });
+      const activeBay = BAYS.find(b => b.id === store.activeBayId);
+      if (activeBay) {
+        showNotice('Vehicle located', `Bay ${activeBay.id} · Floor ${activeBay.floor}`, `${store.driverPlate} is parked near the West lifts.`, '#10b981');
+      }
+    });
+
+    document.getElementById('btn-leave-bay').addEventListener('click', initiateDeparture);
+
+    document.getElementById('btn-ops-refresh').addEventListener('click', () => {
+      refreshAllInterfaces();
+      showNotice('Refreshed', 'Operations desk synced', 'All 48 bay sensors up to date.', '#10b981');
+    });
+
+    document.querySelectorAll('.btn-deck').forEach(btn => {
+      btn.addEventListener('click', () => {
+        store.deckVisibility = btn.dataset.deck;
+        syncDeckButtonStyles(store.deckVisibility);
+        updateDynamicDeckVisibility();
+      });
+    });
+
+    document.querySelectorAll('.btn-view').forEach(btn => {
+      btn.addEventListener('click', () => {
+        store.cameraPreset = btn.dataset.view;
+        store.userOrbitingParked = false;
+        document.querySelectorAll('.btn-view').forEach(b => {
+          b.className = b === btn
+            ? 'btn-view px-2.5 py-1 bg-[#3c0f38] border border-[#721f6b] text-white font-audiowide text-[10px] uppercase cursor-pointer'
+            : 'btn-view px-2.5 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] font-audiowide text-[10px] uppercase cursor-pointer';
+        });
+        if (store.cameraPreset === 'overview') {
+          camera.position.set(-24, 22, 26);
+          controls.target.set(0, 4.5, 0);
+        } else if (store.cameraPreset === 'top') {
+          camera.position.set(0, 38, 0.1);
+          controls.target.set(0, 0, 0);
+        }
+      });
+    });
+
+    document.querySelectorAll('.btn-rate').forEach(btn => {
+      btn.addEventListener('click', () => {
+        store.simRate = parseFloat(btn.dataset.rate);
+        document.querySelectorAll('.btn-rate').forEach(b => {
+          b.className = b === btn
+            ? 'btn-rate px-2 py-1 bg-[#10b981]/20 border border-[#10b981] text-[#34d399] mono text-[11px] font-semibold cursor-pointer'
+            : 'btn-rate px-2 py-1 bg-[#111622] border border-[#262f42] text-[#a3a8b5] mono text-[11px] cursor-pointer';
+        });
+      });
+    });
+
+    const clock = new THREE.Clock();
+
+    function renderLoop() {
+      requestAnimationFrame(renderLoop);
+      if (!renderer || !scene || !camera) return;
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      if (userCarRing) {
+        const pulse = 1 + Math.sin(elapsed * 4.2) * 0.055;
+        userCarRing.scale.set(pulse, pulse, 1);
+        userCarRing.material.opacity = 0.65 + Math.sin(elapsed * 4.2) * 0.25;
+      }
+      if (userCarLightbarMat) {
+        userCarLightbarMat.color.setHex(store.isParked ? 0x10B981 : 0xF59E0B);
+      }
+
+      routeArrows.forEach(chev => {
+        chev.userData.t = (chev.userData.t + dt * 0.28 * store.simRate) % 1;
+        const pos = chev.userData.curve.getPointAt(chev.userData.t);
+        const tangent = chev.userData.curve.getTangentAt(chev.userData.t);
+        chev.position.set(pos.x, pos.y + 0.03, pos.z);
+        chev.rotation.y = Math.atan2(tangent.x, tangent.z);
+      });
+
+      const targetBay = BAYS.find(b => b.id === store.activeBayId);
+      let isBraking = store.isParked;
+
+      if (!store.isParked && store.pathPoints.length > 1 && userCar && targetBay) {
+        const p0 = store.pathPoints[store.segIndex];
+        const p1 = store.pathPoints[store.segIndex + 1];
+
+        if (p0 && p1) {
+          const segLen = p0.distanceTo(p1);
+          let rem = (1 - store.segProgress) * segLen;
+          for (let i = store.segIndex + 1; i < store.pathPoints.length - 1; i++) {
+            rem += store.pathPoints[i].distanceTo(store.pathPoints[i + 1]);
+          }
+
+          isBraking = rem < 4.5;
+          const approachEase = rem < 4.5 ? THREE.MathUtils.clamp(rem / 4.5, 0.35, 1.0) : 1.0;
+          const speed = 6.8 * approachEase * store.simRate;
+
+          store.segProgress += (speed * dt) / Math.max(segLen, 0.01);
+          if (store.segProgress >= 1) {
+            store.segProgress = 0;
+            store.segIndex++;
+          }
+
+          if (store.segIndex >= store.pathPoints.length - 1) {
+            if (store.isLeaving) {
+              store.isLeaving = false;
+              clearGuidanceGeometry();
+              const nextOpen = BAYS.find(b => b.status === 'free');
+              if (nextOpen) startZeroTapGuidance(nextOpen.id, true);
+            } else {
+              completeSensorArrival(targetBay);
+            }
+          } else {
+            const a = store.pathPoints[store.segIndex];
+            const b = store.pathPoints[store.segIndex + 1];
+            const pos = new THREE.Vector3().lerpVectors(a, b, store.segProgress);
+            userCar.position.set(pos.x, pos.y - 0.05, pos.z);
+
+            const targetYaw = Math.atan2(b.x - a.x, b.z - a.z);
+            let deltaYaw = targetYaw - userCar.rotation.y;
+            while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
+            while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+            userCar.rotation.y += deltaYaw * Math.min(1, dt * 8);
+
+            document.getElementById('guidance-dist').textContent = `${rem.toFixed(1)} m`;
+            const pct = Math.max(10, Math.min(98, (1 - rem / store.routeLength) * 100));
+            document.getElementById('guidance-bar').style.width = `${pct}%`;
+
+            if (rem < 4.5 && !store.isLeaving) {
+              document.getElementById('guidance-headline').textContent = `Pull into Bay ${targetBay.id} — Bay sensor ready`;
+            }
+
+            if (rem < 0.5 && !store.isLeaving) {
+              completeSensorArrival(targetBay);
+            }
+          }
+        }
+      }
+
+      if (userCarTailMat) {
+        userCarTailMat.color.setHex(isBraking ? 0xFF2A2A : 0xB91C1C);
+      }
+
+      if (store.isParked && store.parkedAtMs) {
+        const durText = formatDuration(Date.now() - store.parkedAtMs);
+        const distEl = document.getElementById('guidance-dist');
+        const sessEl = document.getElementById('pass-session-val');
+        if (distEl && distEl.textContent !== durText) distEl.textContent = durText;
+        if (sessEl && sessEl.textContent !== durText) sessEl.textContent = durText;
+      }
+
+      updateDynamicDeckVisibility();
+
+      if (userCar) {
+        const deckIdx = Math.max(0, Math.min(2, Math.round(userCar.position.y / 5.4)));
+        document.getElementById('readout-floor').textContent = `Floor P${deckIdx + 1}`;
+        document.getElementById('readout-pos').textContent = `X ${userCar.position.x.toFixed(1)}m, Z ${userCar.position.z.toFixed(1)}m`;
+
+        if (store.cameraPreset === 'follow' && !(store.isParked && store.userOrbitingParked)) {
+          const chaseOffset = new THREE.Vector3(
+            -Math.sin(userCar.rotation.y) * 11.5,
+            8.0,
+            -Math.cos(userCar.rotation.y) * 11.5
+          );
+          camera.position.lerp(userCar.position.clone().add(chaseOffset), Math.min(1, dt * 4.5));
+          const focusPt = userCar.position.clone().add(new THREE.Vector3(
+            Math.sin(userCar.rotation.y) * 3.8,
+            0.8,
+            Math.cos(userCar.rotation.y) * 3.8
+          ));
+          controls.target.lerp(focusPt, Math.min(1, dt * 6));
+        }
+      }
+
+      controls.update();
+
+      const proj = new THREE.Vector3();
+      const vw = viewportEl.clientWidth || 760;
+      const vh = viewportEl.clientHeight || 500;
+      bayObjects3D.forEach(item => {
+        const deckGrp = deckGroups3D.get(item.bay.floor);
+        if (!deckGrp || !deckGrp.visible) {
+          item.marker.style.display = 'none';
+          return;
+        }
+        proj.set(item.bay.x, item.bay.y + 3.0, item.bay.z);
+        proj.project(camera);
+        if (proj.z > 1) {
+          item.marker.style.display = 'none';
+          return;
+        }
+        item.marker.style.display = 'inline-flex';
+        item.marker.style.left = `${(proj.x * 0.5 + 0.5) * vw}px`;
+        item.marker.style.top = `${(-(proj.y * 0.5) + 0.5) * vh}px`;
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    // Boot Application
+    initArchitecturalScene();
+    refreshAllInterfaces();
+    startZeroTapGuidance('P1-06', true);
+    navigateTo(window.location.hash.replace(/^#/, '') || '/home');
+    renderLoop();
+  </script>
+</body>
+</html>
